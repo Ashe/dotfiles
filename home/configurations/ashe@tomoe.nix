@@ -43,6 +43,7 @@
       bitwarden-desktop
       chatterino2
       discord
+      fluxer-canary-bin
       glow
       gnome-sound-recorder
       halloy
