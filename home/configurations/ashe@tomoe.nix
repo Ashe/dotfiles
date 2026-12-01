@@ -40,6 +40,7 @@
 
       # Programs
       bat
+      bitwarden-desktop
       chatterino2
       discord
       glow
