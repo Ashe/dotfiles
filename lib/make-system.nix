@@ -17,6 +17,7 @@ lib.nixosSystem {
     config-file
     hardware-file
     inputs.tangled.nixosModules.knot-rs
+    inputs.hyperline.nixosModules.default
     {
       networking.hostName = name;
       system.configurationRevision = self.rev or "dirty";

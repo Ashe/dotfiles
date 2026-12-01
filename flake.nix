@@ -29,6 +29,10 @@
       inputs.home-manager.follows = "home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hyperline = {
+      url = "github:paralin/hyperline-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     # Noctalia desktop: no nixpkgs follows so store paths match the binary caches,

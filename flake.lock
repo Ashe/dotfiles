@@ -283,6 +283,26 @@
         "url": "https://tangled.org/ptr.pet/hydrant"
       }
     },
+    "hyperline": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792720704,
+        "narHash": "sha256-bwKJlFm2U2AGErRmozzylT45kD2Vk6iukAY9uNnxo60=",
+        "owner": "paralin",
+        "repo": "hyperline-nix",
+        "rev": "9b6defa9d7adad9357d2f40e02b9cfc47b95f9e9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "paralin",
+        "repo": "hyperline-nix",
+        "type": "github"
+      }
+    },
     "hytale-launcher": {
       "inputs": {
         "nixpkgs": [
@@ -589,6 +609,7 @@
         "agenix": "agenix",
         "flyline": "flyline",
         "home-manager": "home-manager",
+        "hyperline": "hyperline",
         "hytale-launcher": "hytale-launcher",
         "llm-agents": "llm-agents",
         "multiverse": "multiverse",

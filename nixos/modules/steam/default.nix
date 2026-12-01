@@ -24,31 +24,32 @@
 
       # Open firewall for Source Dedicated Server
       dedicatedServer.openFirewall = true;
-      
+
       # Fix visual cursor when using Steam Controller
       extest.enable = true;
-      
+
       # Extra proton versions
       extraCompatPackages = with pkgs; [
         proton-ge-bin
       ];
-      
+
       # Provide missing dependencies for steam
       package = pkgs.steam.override {
-        extraPkgs = pkgs': with pkgs'; [
-        
-          # Xorg libraries for gamescope when used within Steam
-          libXcursor
-          libXi
-          libXinerama
-          libXScrnSaver
-          libpng
-          libpulseaudio
-          libvorbis
-          stdenv.cc.cc.lib
-          libkrb5
-          keyutils
-        ];
+        extraPkgs =
+          pkgs': with pkgs'; [
+
+            # Xorg libraries for gamescope when used within Steam
+            libXcursor
+            libXi
+            libXinerama
+            libXScrnSaver
+            libpng
+            libpulseaudio
+            libvorbis
+            stdenv.cc.cc.lib
+            libkrb5
+            keyutils
+          ];
       };
     };
 
@@ -60,12 +61,15 @@
       settings.general.renice = 10;
     };
 
+    # Enable hyperline, deadlock custom matches
+    programs.hyperline.enable = true;
+
     # Don't throttle processes that cause split locks, Steam and many games trigger them constantly
     boot.kernel.sysctl."kernel.split_lock_mitigate" = 0;
 
     # Install additional packages
     environment.systemPackages = [
-    
+
       # Install tool for optimising games
       pkgs.steam-run
     ];
