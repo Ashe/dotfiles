@@ -47,6 +47,7 @@
       glow
       gnome-sound-recorder
       halloy
+      ladybird
       magic-wormhole-rs
       mission-center
       scanmem
