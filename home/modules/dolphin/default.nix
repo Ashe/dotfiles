@@ -29,10 +29,5 @@
         </Include>
       </Menu>
     '';
-
-    # Open folders in Dolphin without taking over mimeapps.list, which other apps write to
-    home.activation.dolphinDefaultFolderHandler = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${pkgs.xdg-utils}/bin/xdg-mime default org.kde.dolphin.desktop inode/directory
-    '';
   };
 }

@@ -9,6 +9,7 @@
   blanket.enable = true;
   btop.enable = true;
   claude.enable = true;
+  defaults.enable = true;
   dolphin.enable = true;
   fastfetch.enable = true;
   flameshot.enable = true;
