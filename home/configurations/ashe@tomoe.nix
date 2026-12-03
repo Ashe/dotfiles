@@ -129,7 +129,8 @@
         layout = "scrolling";
         programs = [
           {
-            command = "zen-beta";
+            command = "Ladybird";
+            appId = "org.ladybird.Ladybird";
             maximize = true;
           }
         ];
@@ -140,6 +141,11 @@
         programs = [
           {
             command = "discord";
+            maximize = true;
+          }
+          {
+            command = "fluxer-canary-bin";
+            appId = "app.fluxer.FluxerDesktopCanary";
             maximize = true;
           }
         ];
