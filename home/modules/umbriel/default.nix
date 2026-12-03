@@ -188,6 +188,9 @@ in
 
   config = lib.mkIf cfg.enable {
 
+    # The keybinds below open the default-* launchers from the defaults module
+    defaults.enable = lib.mkDefault true;
+
     # Configure ~/.config/umbriel/config.toml
     programs.umbriel = {
       enable = true;
@@ -246,14 +249,14 @@ in
           "Mod+Tab" = once "spawn noctalia msg window-switcher hold";
           "Mod+W" = once "overview-toggle";
           "Mod+Shift+Escape" = once "spawn noctalia msg panel-toggle session";
-          "Mod+Shift+S" = once "spawn flameshot gui";
-          "Print" = once "spawn flameshot gui";
+          "Mod+Shift+S" = once "spawn default-screenshot";
+          "Print" = once "spawn default-screenshot";
           "Mod+Q" = once "cursor-show";
 
           # Application shortcuts
-          "Mod+Return" = once "spawn wezterm start --cwd .";
-          "Mod+E" = once "spawn dolphin";
-          "Mod+B" = once "spawn zen-beta";
+          "Mod+Return" = once "spawn default-terminal";
+          "Mod+E" = once "spawn default-file-manager";
+          "Mod+B" = once "spawn default-browser";
           "Mod+Escape" = once "spawn missioncenter";
 
           # Window state
