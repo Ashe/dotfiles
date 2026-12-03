@@ -19,20 +19,10 @@
 
     flylineAgentCommand = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      default =
-        if config.programs.claude-code.enable then
-          "claude --effort low --print"
-        else if config.programs.opencode.enable then
-          "opencode2 run"
-        else
-          null;
+      # default-agent runs the first installed agent from defaults.agent
+      default = if config.defaults.enable && config.defaults.agent != [ ] then "default-agent" else null;
       defaultText = lib.literalExpression ''
-        if config.programs.claude-code.enable then
-          "claude --effort low --print"
-        else if config.programs.opencode.enable then
-          "opencode2 run"
-        else
-          null
+        if config.defaults.enable && config.defaults.agent != [ ] then "default-agent" else null
       '';
       description = "Command Flyline uses for agent mode, or null to leave agent mode unconfigured";
     };
