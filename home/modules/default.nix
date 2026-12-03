@@ -1,5 +1,6 @@
 [
   (import ./bash)
+  (import ./blanket)
   (import ./btop)
   (import ./claude)
   (import ./daw-plugins)

@@ -6,6 +6,7 @@
   ##################
 
   bash.enable = true;
+  blanket.enable = true;
   btop.enable = true;
   claude.enable = true;
   dolphin.enable = true;
@@ -142,7 +143,10 @@
   ];
 
   # Started at login without a workspace
-  umbriel.autostart = [ "streamlink-twitch-gui --tray" ];
+  umbriel.autostart = [
+    "streamlink-twitch-gui --tray"
+    "blanket --hidden"
+  ];
 
   programs.umbriel.settings.output."AOC 24G4 12VQ2HA007104" = {
     mode = "1920x1080@180";
@@ -156,9 +160,6 @@
     # Let fullscreen games that ask for it present immediately for lower input latency
     tearing = true;
   };
-
-  # Enable blanket for soothing noises
-  services.blanket.enable = true;
 
   # Enable discovery of fonts
   fonts.fontconfig.enable = true;
