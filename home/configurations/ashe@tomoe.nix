@@ -110,56 +110,62 @@
     fd.enable = true;
   };
 
-  # Workspaces by position, with the programs that open on them at login
-  umbriel.workspaces = [
-    {
-      layout = "scrolling";
-      programs = [
-        {
-          command = "zen-beta";
-          maximize = true;
-        }
-      ];
-    }
-    {
-      layout = "scrolling";
-      programs = [
-        {
-          command = "discord";
-          maximize = true;
-        }
-      ];
-    }
-    {
-      layout = "scrolling";
-      programs = [
-        {
-          command = "steam";
-          maximize = true;
-        }
-      ];
-    }
-    { layout = "master"; }
-  ];
+  # Main monitor, with its workspaces by position and the programs that open on them at login
+  # Any workspaces added past these are labelled by position (5, 6, ...)
+  umbriel.outputs."AOC 24G4 12VQ2HA007104" = {
+    settings = {
+      mode = "1920x1080@180";
+
+      # FreeSync while a fullscreen window is focused, so games don't stutter below 180fps
+      vrr = "fullscreen";
+
+      # Let fullscreen games that ask for it present immediately for lower input latency
+      tearing = true;
+    };
+
+    workspaces = [
+      {
+        name = "Main";
+        layout = "scrolling";
+        programs = [
+          {
+            command = "zen-beta";
+            maximize = true;
+          }
+        ];
+      }
+      {
+        name = "Chat";
+        layout = "scrolling";
+        programs = [
+          {
+            command = "discord";
+            maximize = true;
+          }
+        ];
+      }
+      {
+        name = "Gaming";
+        layout = "scrolling";
+        programs = [
+          {
+            command = "steam";
+            maximize = true;
+          }
+        ];
+      }
+      {
+        name = "Streams";
+        layout = "master";
+      }
+    ];
+  };
 
   # Started at login without a workspace
   umbriel.autostart = [
     "streamlink-twitch-gui --tray"
     "blanket --hidden"
   ];
-
-  programs.umbriel.settings.output."AOC 24G4 12VQ2HA007104" = {
-    mode = "1920x1080@180";
-
-    # Keep all of umbriel.workspaces around from login, so startup programs have somewhere to land
-    min_workspaces = 4;
-
-    # FreeSync while a fullscreen window is focused, so games don't stutter below 180fps
-    vrr = "fullscreen";
-
-    # Let fullscreen games that ask for it present immediately for lower input latency
-    tearing = true;
-  };
 
   # Enable discovery of fonts
   fonts.fontconfig.enable = true;

@@ -39,46 +39,82 @@ let
     )
   );
 
-  # Send each workspace's programs there, but only while the session is starting
-  # Umbriel's at_startup matches for the first 60 seconds, so reopening a program later leaves it where it opens
-  placementRules = lib.concatLists (
-    lib.imap1 (
-      index: workspace:
-      lib.concatMap (
-        program:
-        let
-          match = {
-            app_id = "^${lib.escapeRegex program.appId}$";
-            at_startup = true;
-          };
-        in
-        [
-          {
-            inherit match;
-            default_workspace = index;
-          }
-        ]
-        # Kept apart so splash and sign-in windows, which float by themselves, still land on the workspace without being stretched
-        ++ lib.optional program.maximize {
-          match = match // {
-            is_floating = false;
-          };
-          default_maximize = true;
-        }
-      ) workspace.programs
-    ) cfg.workspaces
+  # One workspace on an output: its name, layout and the programs started on it at login
+  workspaceType = lib.types.submodule {
+    options = {
+      name = lib.mkOption {
+        type = with lib.types; nullOr str;
+        default = null;
+        description = "Name shown for this workspace, or null to show its position.";
+      };
+      layout = lib.mkOption {
+        type =
+          with lib.types;
+          nullOr (enum [
+            "scrolling"
+            "dwindle"
+            "master"
+            "stacking"
+          ]);
+        default = null;
+        description = "Layout mode for this workspace, or null to use the global default.";
+      };
+      programs = lib.mkOption {
+        type = lib.types.listOf program;
+        default = [ ];
+        description = "Programs started at login and placed on this workspace.";
+      };
+    };
+  };
+
+  # Create each workspace as described in the config
+  workspaces = lib.concatLists (
+    lib.mapAttrsToList (
+      output: outputCfg:
+      lib.imap1 (index: workspace: {
+        inherit output;
+        inherit (workspace) layout programs;
+        name = if workspace.name != null then workspace.name else toString index;
+      }) outputCfg.workspaces
+    ) cfg.outputs
   );
 
-  # Set each workspace's layout mode by its position
-  layoutRules = lib.concatLists (
-    lib.imap1 (
-      index: workspace:
-      lib.optional (workspace.layout != null) {
-        inherit index;
-        layout.mode = workspace.layout;
+  # Apply rules that only apply at startup to set up the workspaces
+  placementRules = lib.concatMap (
+    workspace:
+    lib.concatMap (
+      program:
+      let
+        match = {
+          app_id = "^${lib.escapeRegex program.appId}$";
+          at_startup = true;
+        };
+      in
+      [
+        {
+          inherit match;
+          default_output = workspace.output;
+          default_workspace = workspace.name;
+        }
+      ]
+      # Kept apart so splash and sign-in windows, which float by themselves, still land on the workspace without being stretched
+      ++ lib.optional program.maximize {
+        match = match // {
+          is_floating = false;
+        };
+        default_maximize = true;
       }
-    ) cfg.workspaces
-  );
+    ) workspace.programs
+  ) workspaces;
+
+  # Declare each workspace on its own output, which creates it at login and keeps it when empty
+  workspaceRules = map (
+    workspace:
+    {
+      inherit (workspace) name output;
+    }
+    // lib.optionalAttrs (workspace.layout != null) { layout.mode = workspace.layout; }
+  ) workspaces;
 
   # Run a bind once per key press instead of repeating while held
   once = action: {
@@ -115,38 +151,31 @@ in
   options.umbriel = {
     enable = lib.mkEnableOption "umbriel";
 
-    workspaces = lib.mkOption {
-      type = lib.types.listOf (
+    outputs = lib.mkOption {
+      type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
-            layout = lib.mkOption {
-              type =
-                with lib.types;
-                nullOr (enum [
-                  "scrolling"
-                  "dwindle"
-                  "master"
-                  "stacking"
-                ]);
-              default = null;
-              description = "Layout mode for this workspace, or null to use the global default.";
+            settings = lib.mkOption {
+              type = (pkgs.formats.toml { }).type;
+              default = { };
+              description = "Umbriel's `[output]` settings for this monitor, such as `mode` or `vrr`.";
             };
-            programs = lib.mkOption {
-              type = lib.types.listOf program;
+            workspaces = lib.mkOption {
+              type = lib.types.listOf workspaceType;
               default = [ ];
-              description = "Programs started at login and placed on this workspace.";
+              description = ''
+                Workspaces on this monitor by position, so the first entry is
+                workspace 1. They exist from login and stay when empty; more
+                are added after them as needed, labelled by position.
+              '';
             };
           };
         }
       );
-      default = [ ];
+      default = { };
       description = ''
-        Workspaces by position, so the first entry is workspace 1. Each can
-        set a layout mode and list programs to start on it at login.
-
-        On a dynamic output, set `min_workspaces` to at least the length of
-        this list; a program aimed at a workspace that doesn't exist yet opens
-        on the last one instead.
+        Monitors by connector or monitor name, as listed by `umbriel outputs`.
+        Monitors not listed here get Umbriel's default numbered workspaces.
       '';
     };
 
@@ -158,16 +187,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-
-    # Programs aimed at missing workspaces would all pile onto the last one at login
-    warnings =
-      let
-        outputs = lib.attrValues (config.programs.umbriel.settings.output or { });
-        floor = lib.foldl' lib.max 1 (map (output: output.min_workspaces or 1) outputs);
-      in
-      lib.optional (lib.length cfg.workspaces > floor) ''
-        umbriel.workspaces lists ${toString (lib.length cfg.workspaces)} workspaces, but no output sets min_workspaces that high, so programs placed on the later ones will open on the last workspace that exists at login.
-      '';
 
     # Configure ~/.config/umbriel/config.toml
     programs.umbriel = {
@@ -181,11 +200,22 @@ in
         # Start programs once the tray is up, so the ones with tray icons can register them
         general.autostart = map (command: "${shared-lib.waitForTray pkgs} ${command}") (
           cfg.autostart
-          ++ lib.concatMap (workspace: map (program: program.command) workspace.programs) cfg.workspaces
+          ++ lib.concatMap (workspace: map (program: program.command) workspace.programs) workspaces
         );
 
+        # Each monitor's own settings, keeping at least as many workspaces as it lists
+        output = lib.mapAttrs (
+          _: outputCfg:
+          lib.mkMerge [
+            (lib.mkIf (outputCfg.workspaces != [ ]) {
+              min_workspaces = lib.mkDefault (lib.length outputCfg.workspaces);
+            })
+            outputCfg.settings
+          ]
+        ) cfg.outputs;
+
         # Skipped when empty, as an empty rule list would discard the packaged rules
-        workspace = lib.mkIf (layoutRules != [ ]) layoutRules;
+        workspace = lib.mkIf (workspaceRules != [ ]) workspaceRules;
         window_rule = lib.mkIf (placementRules != [ ]) placementRules;
 
         # Colors written by Noctalia's Umbriel template
