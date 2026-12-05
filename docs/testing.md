@@ -1,6 +1,6 @@
 # Testing
 
-Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build.
+Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build. A change that only touches `flake.lock` follows [After a flake update](#after-a-flake-update) instead.
 
 ## What a change reaches
 
@@ -15,7 +15,22 @@ Test a change by evaluating every configuration it reaches and building every x8
 - Build a host: `nh os build . -H <host>`
 - Build a home: `nh home build . -c <name>`
 - Build a package: `nix build .#<pkg> --no-link`
+- Checks: `.agents/lib/verify.sh` runs `nix flake check`, evaluates every configuration and lists what would build locally, without building anything.
+- Builds: `.agents/lib/verify.sh --build <names>` only evaluates and builds those. Names are comma-separated outputs, `local` (this machine's) or `all` (every x86_64-linux output). Naming artemis just notes that it was skipped.
 
 `artemis` is aarch64-darwin, so eval it but don't build it. nh's package diff compares against this machine, so it only means something for `tomoe` and `ashe@tomoe`. Run only one system or home build at a time to keep memory free, even across workspaces.
 
 Warnings that were already there aren't failures, so compare the output before and after the change.
+
+## After a flake update
+
+An update touches every configuration, but building all of them mostly rebuilds the same modules several times. Verify by judgement instead: eval everything, read what's changing, and build only where the risk is.
+
+1. **Always** run `verify.sh` with no `--build`. It runs `nix flake check --no-build` and evaluates every configuration's drvPath (flake check alone doesn't catch everything in either kind). It also does a cache check: a dry run of each output, artemis included, listing derivations that are neither in a binary cache nor in this store, with trivial glue filtered out. Something real in that list may have failed on Hydra, or is built from source by a flake input or an override. The cache check only informs: a `cache ?` line (a dry run that failed) doesn't fail the run, and a sudden huge count can mean a binary cache was unreachable.
+2. **Read the risk** from the lock diff, package diff, discover output and cache check. Signals: non-glue derivations that would build here, major or breaking version jumps in things the configs run, options removed or renamed in enabled modules, home-manager news about breaking changes, and flake inputs that build from source.
+3. **Build only what the signals point at**, with `verify.sh --build <names>` (this skips the checks step 1 already ran), covering each module or package once. Linux configurations share modules, so a module that built for one doesn't need building again for another unless the change depends on host-specific settings.
+4. **This machine:** when it's about to be switched (update-and-deploy says so), build it during verification with `--build local`. The switch reuses the build, and a broken build is caught before `main` is pushed. Otherwise build it only when a signal points at it. A plain update pushes before it offers a switch, so a broken build for this machine could still reach origin then. The cache check makes that unlikely, and the switch builds before activating anything.
+5. **lab** is a home server, so be thorough before it switches. Read the release notes of its services that jump a major version or flag breaking changes, and check option changes in the modules it enables. If a risk still isn't settled, build it locally before pushing (`--build lab`, since lab is x86_64-linux), and record the risk so the switch can be held. rebuild-switch also builds lab on lab before every switch.
+6. **artemis** can't be built here, so eval and the cache check are as far as it goes. Name darwin-only risks in the report.
+7. **`packages`** (firebot) aren't used by any configuration, so they get eval and the cache check, and are built only when what they're built from changed in a way that looks risky, or when the user asks.
+8. **Report** what was built and why, what was only reasoned about, and any unsettled lab or darwin risks.

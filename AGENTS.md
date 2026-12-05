@@ -12,7 +12,7 @@ Guidance for AI agents working on these personal NixOS and home-manager dotfiles
 
 Where a rule says the user must ask, a skill the user runs counts as asking for what that skill does.
 
-- **Test every change:** evaluate and build what it reaches before handing back, as [`docs/testing.md`](docs/testing.md) describes.
+- **Test every change:** evaluate and build what [`docs/testing.md`](docs/testing.md) asks for before handing back.
 - **Review gates:** plans and implementations pass a clean-slate reviewer, as [`docs/reviewing.md`](docs/reviewing.md) describes. This is standing permission to start reviewer agents, except for reviewers themselves.
 - **Parallel work uses jj workspaces**, never harness worktrees: see [`docs/agent-workspaces.md`](docs/agent-workspaces.md).
 - **jj first:** use `jj` for status, diffs, history and commits. Read-only `git` is fine where jj can't do the job, but never `git commit`, `git add`, `git checkout`, `git stash` or `git worktree add`. Pass `-m` (or `-u` to `jj squash`) and explicit paths so jj never opens an editor.

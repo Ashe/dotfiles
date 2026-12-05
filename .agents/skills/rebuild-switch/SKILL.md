@@ -35,7 +35,7 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 
 1. The commit must be on origin's `main`, since lab pulls from there. If `@-` (or the commit handed over) isn't, say so and ask whether to push `main` first: `jj bookmark set main -r <commit>`, then `jj git push --remote origin -b main`.
 2. `$LIB/lab.sh sync <commit id>`. It stops without changing anything if lab's `@` has uncommitted work. Report that to the user and leave it.
-3. `$LIB/lab.sh build`: builds on lab with no sudo. It can be long, so run it in the background and poll.
+3. `$LIB/lab.sh build`: builds on lab with no sudo. It can be long, so run it in the background and poll. If a caller handed over unsettled lab risks, show them with the build result and ask whether to switch now or later. Later leaves lab built but not switched.
 4. `$LIB/lab.sh switch --password-file <file>`. The switch runs detached on lab and this follows its log, so a dropped connection doesn't stop it: if it drops, read the log with `$LIB/lab.sh log <path>`. In-terminal fallback: `ssh -F /dev/null -t ashe@lab 'cd ~/.dotfiles && nh os switch . -H lab'`.
 
 ## When something fails
