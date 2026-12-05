@@ -28,4 +28,17 @@
     fi
     exec ${lib.getExe umbriel} msg window-focus-$1
   '';
+
+  # Reserve space only while the bar and dock are always shown, so windows fill the screen when they auto-hide
+  toggleBarAndDock = pkgs.writeShellScriptBin "toggle-bar-and-dock" ''
+    if [ "$(noctalia msg config-get bar.default.smart_auto_hide)" = true ]; then
+      shown=true hidden=false
+    else
+      shown=false hidden=true
+    fi
+    # Set as one table per target so the bar and dock never briefly overlap windows or leave a gap
+    for target in bar.default dock; do
+      noctalia msg config-set "$target" "{ smart_auto_hide = $hidden, auto_hide = false, reserve_space = $shown }"
+    done
+  '';
 }

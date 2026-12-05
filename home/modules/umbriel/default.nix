@@ -75,6 +75,7 @@ in
           "Mod+Shift+S" = once "spawn default-screenshot";
           "Print" = once "spawn default-screenshot";
           "Mod+Q" = once "cursor-show";
+          "Mod+Shift+D" = once "spawn ${lib.getExe commands.toggleBarAndDock}";
 
           # Application shortcuts
           "Mod+Return" = once "spawn default-terminal";
