@@ -1,0 +1,47 @@
+---
+name: rebuild-switch
+description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally the home server lab over ssh. Run only when the user explicitly runs or asks for this skill.
+disable-model-invocation: true
+---
+
+# rebuild-switch
+
+Run only when the user ran or asked for this skill, or a skill they ran handed over to it. That counts as the user asking to switch, as `AGENTS.md` allows. Only one switch runs at a time.
+
+Scripts live in `.agents/lib/` of the checkout you started in. Call that `$LIB`. The repo to switch from (`$REPO`) is the workspace a caller handed over, or else the current checkout's root. Pass it with `-C`. Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
+
+## Targets
+
+By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add `lab` only when asked, and only if `$LIB/lab.sh probe` succeeds. No other machine is a target.
+
+## Passwords
+
+`nh os switch` needs sudo. Ask for the password right before each system switch, separately for each machine. Never print it or put it in chat.
+
+- If `sudo -n true` works, no password is needed.
+- If your harness can save a secret the user types to a file without showing it (T3 Code: `request_secret` with `delivery: "file"`), ask for it that way and pass the file with `--password-file`. The scripts delete that file whether they succeed or fail.
+- Always end a command that takes `--password-file` with `; rm -f -- <file>`, so the secret goes even if the script never starts.
+- `lab.sh switch` always needs `--password-file`, since lab has no passwordless sudo.
+- Always also offer "I'll run it in my terminal": then give the exact command (below) and wait for the user to say it's done.
+
+## This machine
+
+1. In `$REPO`, run `jj st`. If `@` has changes, or `@-` isn't on origin's `main` (`jj log -r '@- & ::main@origin'` is empty), say what would be switched and ask before going on.
+2. Build first, with no sudo, waiting for any other build: `tmp=$(mktemp -d)`, then `flock "${XDG_RUNTIME_DIR:-/tmp}/dotfiles-build.lock" nh os build "$REPO" -H <host> --out-link "$tmp/result"`, and `rm -rf "$tmp"` once switched. Without `--out-link`, nh leaves a `result` link in the current directory. It can be long, so run it in the background if your harness kills long commands. Show the package diff it prints.
+3. Switch the system: `$LIB/switch.sh -C "$REPO" os -H <host> --password-file <file>`. In-terminal fallback: `nh os switch <REPO> -H <host>`.
+4. Switch the home config: `$LIB/switch.sh -C "$REPO" home -c <user@host>` (no sudo).
+
+## lab
+
+1. The commit must be on origin's `main`, since lab pulls from there. If `@-` (or the commit handed over) isn't, say so and ask whether to push `main` first: `jj bookmark set main -r <commit>`, then `jj git push --remote origin -b main`.
+2. `$LIB/lab.sh sync <commit id>`. It stops without changing anything if lab's `@` has uncommitted work. Report that to the user and leave it.
+3. `$LIB/lab.sh build`: builds on lab with no sudo. It can be long, so run it in the background and poll.
+4. `$LIB/lab.sh switch --password-file <file>`. The switch runs detached on lab and this follows its log, so a dropped connection doesn't stop it: if it drops, read the log with `$LIB/lab.sh log <path>`. In-terminal fallback: `ssh -F /dev/null -t ashe@lab 'cd ~/.dotfiles && nh os switch . -H lab'`.
+
+## When something fails
+
+Keep the target, the failing command, the change id and the last 60 or so log lines. Take a short read-only look: did it fail at eval, build or activation? For activation, check `systemctl --failed` and `journalctl -u <unit> -n 50` (over ssh for lab). Explain what you found, then ask with buttons whether to run fix: if yes, read `.agents/skills/fix/SKILL.md` and follow it with that context. Don't retry a failed switch blindly.
+
+## Report
+
+Say what switched on which machine, the new generation (`nh os info` or the switch output), any failed units, and anything that still needs the user, such as a reboot for a new kernel.

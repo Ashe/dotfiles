@@ -1,0 +1,22 @@
+---
+name: fix
+description: Find out why a dotfiles configuration fails to evaluate, build or switch and make the smallest change that gets it working again, without touching flake inputs unless the user agrees. Use when an eval, build, nh switch or service activation in this repo is broken.
+---
+
+# fix
+
+Getting back to a working state is the only goal: no refactors, no cleanups, no unrelated improvements. Follow `AGENTS.md` and `docs/`.
+
+You may be handed a context block from another skill (what ran, the failing command, a log excerpt, the change id and the workspace path). Work in that workspace if one is given (`cd "$WS" && ...`, scripts with `-C "$WS"`). Scripts live in `.agents/lib/` of the checkout you started in (`$LIB`). Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
+
+## Steps
+
+1. **Reproduce.** Run `jj st`, then the narrowest command that shows the failure: the failing output's eval (`docs/testing.md` has the commands), then its build. If it doesn't reproduce, say so and stop.
+2. **Find the cause.** Read the whole error, not just its last line. Look at the module or option it points to. After an update, check the lock diff and nixpkgs for renamed, removed or broken packages and options (`nix eval` the option or package, or read the nixpkgs or home-manager source in the store). Say the cause in one or two sentences before changing anything.
+3. **Make the smallest change** that fixes it, in the module or host it belongs to, following the repo's style and comment rules.
+   - Never update, pin, revert or override flake inputs or `flake.lock` without asking. If the cleanest fix is one of those, offer the choices with buttons, for example "Pin <input> to its previous rev", "Override just <package>" or "Leave it broken for now".
+   - If no small fix exists (an upstream package is broken for everyone, for instance), stop and explain the options rather than forcing one.
+4. **Check it.** Run the narrow command again, then `$LIB/verify.sh -C <repo>` on everything the change reaches. Use `--only` for a quick re-check, then a full run before handing back. Format touched Nix files with `nix run --inputs-from . nixpkgs#nixfmt -- <files>`.
+5. **Review:** the implementation gate from `docs/reviewing.md`. Skip it only when a calling skill says it reviews the whole stack itself.
+6. **Describe** the change as `<area>: Fix <thing>`, with optional past-tense bullets and no trailers, as its own change.
+7. **Hand back** to the caller or the user: what broke, why, what changed, the change id, and what was verified.

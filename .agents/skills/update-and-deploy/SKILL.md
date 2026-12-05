@@ -1,0 +1,35 @@
+---
+name: update-and-deploy
+description: All-in-one flow for the dotfiles - preview and apply flake updates, verify and push them, then switch this machine and optionally lab, asking every question up front. Run only when the user explicitly runs or asks for this skill.
+disable-model-invocation: true
+---
+
+# update-and-deploy
+
+Run only when the user ran or asked for this skill. That counts as the user asking for everything it chains together: updating the lock, committing, pushing `main` to `origin` and switching, as `AGENTS.md` allows, within the answers below.
+
+This skill delegates to the others by reading their `SKILL.md` files in `.agents/skills/` and following them, handing over a short context block in the conversation: the answers below, the workspace path, change ids and anything already computed.
+
+## 1. Ask everything first
+
+Ask in one go, with your harness's question tool and buttons where it has them. Probe lab first with `.agents/lib/lab.sh probe`, and only offer it if that works.
+
+- **Inputs:** all, pick some (list the direct inputs and how old each is), or none, which just deploys what's already committed.
+- **Machines:** this machine, and lab if it's reachable.
+- **Mode:** step by step (confirm between steps) or autonomous (stop only on a failure or to ask for a password).
+- **Push** `main` to `origin` once verified: yes (default) or no. Lab only deploys from origin's `main`, so if the user picks lab and says no, ask again or drop lab.
+- **Summary** at the end: yes (default) or no.
+
+## 2. Run
+
+1. **Preview** (unless inputs is none): follow new-updates up to its summary, but skip its last question, since the answers are already in. In step mode, show the summary and ask "Continue" or "Stop".
+2. **Update** (unless inputs is none): follow update with the candidate lock, hashes, inputs, push answer and summary, and with rebuild-switch left to this skill.
+3. **Inputs none:** skip both. Run `.agents/lib/verify.sh` on the current checkout. If lab is a target and the commit isn't on origin's `main`, push only if the push answer is yes and local `main` has no other unpushed work. Otherwise drop lab and say why.
+4. **Switch:** follow rebuild-switch for the chosen machines, from the update's workspace if there is one. Passwords are asked right before each switch, even in autonomous mode.
+5. Clean up the update workspace as update describes, once switching is done.
+
+In step mode, after each step give its short result and ask "Continue" or "Stop". In either mode, any failure stops the run, shows what failed, and offers fix with that context.
+
+## 3. Finish
+
+If the user wanted a summary: programs that changed, what's new, worth knowing about, inputs, fixes with their change ids, review rounds, what was pushed, and what switched where (including failed units or a needed reboot). Otherwise, one line saying what was done.

@@ -1,5 +1,6 @@
-# Ignore claude code
-.claude/
+# Ignore claude code, except the skills link
+.claude/*
+!.claude/skills
 
 # Ignore build results
 result
