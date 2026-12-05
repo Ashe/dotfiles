@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
   # This is a non-nixos system
@@ -26,7 +26,16 @@
 
   # NixGL wrapped packages
   nixgl.packages = with pkgs; [
-    discord
+    (discord.override {
+      # Discord 1.0.171 dropped the module updater and only finds modules through localModulesRoot
+      unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          info=$out/opt/Discord/resources/build_info.json
+          ${lib.getExe jq} --arg root "$out/opt/Discord/modules" '.localModulesRoot = $root' "$info" > build_info.json
+          mv build_info.json "$info"
+        '';
+      });
+    })
     godot_4
     vlc
   ];

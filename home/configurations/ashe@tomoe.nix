@@ -1,4 +1,9 @@
-{ inputs, pkgs, ... }:
+{
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   ##################
@@ -44,7 +49,16 @@
       bat
       bitwarden-desktop
       chatterino2
-      discord
+      (discord.override {
+        # Discord 1.0.171 dropped the module updater and only finds modules through localModulesRoot
+        unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            info=$out/opt/Discord/resources/build_info.json
+            ${lib.getExe jq} --arg root "$out/opt/Discord/modules" '.localModulesRoot = $root' "$info" > build_info.json
+            mv build_info.json "$info"
+          '';
+        });
+      })
       fluxer-canary-bin
       glow
       halloy
