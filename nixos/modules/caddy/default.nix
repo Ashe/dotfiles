@@ -82,6 +82,12 @@
     services.caddy =
       let
 
+        # The HTTPS port is forwarded for public services, so outsiders could otherwise reach local ones by Host header
+        lanOnly = ''
+          @outside not remote_ip private_ranges 100.64.0.0/10
+          abort @outside
+        '';
+
         # Generate a vhost config for a given service and domain
         # Also log all requests as JSON so CrowdSec can read them via journald
         mkVhost =
@@ -89,11 +95,12 @@
             name,
             svc,
             domain,
-            tls,
+            local,
           }:
           lib.nameValuePair "${name}.${domain}" {
             extraConfig = ''
-              ${lib.optionalString tls "tls internal"}
+              ${lib.optionalString local "tls internal"}
+              ${lib.optionalString local lanOnly}
               log {
                 output stdout
                 format json
@@ -121,6 +128,7 @@
               in
               ''
                 tls internal
+                ${lanOnly}
                 redir / /${outputFile} 302
                 route /${outputFile} {
                     header Content-Type application/x-pem-file
@@ -141,7 +149,7 @@
           mkVhost {
             inherit name svc;
             domain = config.server.domain;
-            tls = true;
+            local = true;
           }
         ) config.caddy.services;
 
@@ -151,7 +159,7 @@
           mkVhost {
             inherit name svc;
             domain = config.server.publicDomain;
-            tls = false;
+            local = false;
           }
         ) (lib.filterAttrs (_: svc: svc.public) config.caddy.services);
       in
@@ -160,7 +168,11 @@
         httpPort = config.caddy.httpPort;
         httpsPort = config.caddy.httpsPort;
         # Make Caddy's otherwise implicit admin listener explicit and configurable.
-        globalConfig = "admin localhost:${toString config.caddy.adminPort}";
+        # Abort before redir and route so lanOnly guards every handler
+        globalConfig = ''
+          admin localhost:${toString config.caddy.adminPort}
+          order abort first
+        '';
         virtualHosts = lib.mkMerge [
           defaultHosts
           localVirtualHosts
