@@ -14,6 +14,7 @@ foldl (
   acc
   // {
     "${dir}/adguard-key.age".publicKeys = [ (readKey dir) ];
+    "${dir}/caddy-ca-key.age".publicKeys = [ (readKey dir) ];
     "${dir}/configarr-secrets.age".publicKeys = [ (readKey dir) ];
     "${dir}/crowdsec-bouncer-key.age".publicKeys = [ (readKey dir) ];
     "${dir}/crowdsec-enrollment-key.age".publicKeys = [ (readKey dir) ];

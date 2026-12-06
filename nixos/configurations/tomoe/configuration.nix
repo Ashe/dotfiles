@@ -34,6 +34,9 @@
     };
   };
 
+  # Trust lab's Caddy root CA so its .lab sites work over HTTPS
+  security.pki.certificateFiles = [ ../../../secrets/lab/caddy-ca.crt ];
+
   # Enable GPU
   hardware.graphics = {
     enable = true;

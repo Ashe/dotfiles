@@ -5,6 +5,16 @@
   ...
 }:
 
+let
+  # nix run .#caddy-ca -- <host> puts a root CA's key and cert next to the host's other secrets
+  secretsDir = config.agenix.secrets;
+  hasCaKey = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca-key.age";
+  hasCaCert = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca.crt";
+  useCa = hasCaKey && hasCaCert;
+
+  # Copy the cert on its own so Caddy's config doesn't change with every commit to the repo
+  caCert = pkgs.writeText "caddy-ca.crt" (builtins.readFile "${secretsDir}/caddy-ca.crt");
+in
 {
   options.caddy = {
     enable = lib.mkEnableOption "caddy";
@@ -78,6 +88,9 @@
 
   config = lib.mkIf config.caddy.enable {
 
+    # Caddy reads the root CA key itself
+    age.secrets = lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; };
+
     # Enable caddy, a reverse proxy that allows access to services via subdomains
     services.caddy =
       let
@@ -125,6 +138,18 @@
             extraConfig =
               let
                 outputFile = "${config.server.domain}-ca.crt";
+
+                # Caddy doesn't copy a configured root into its storage
+                certDir =
+                  if useCa then
+                    pkgs.linkFarm "caddy-ca" [
+                      {
+                        name = "root.crt";
+                        path = caCert;
+                      }
+                    ]
+                  else
+                    "/var/lib/caddy/.local/share/caddy/pki/authorities/local/";
               in
               ''
                 tls internal
@@ -135,7 +160,7 @@
                     header Content-Disposition 'attachment; filename="${outputFile}"'
                     rewrite * /root.crt
                     file_server {
-                      root /var/lib/caddy/.local/share/caddy/pki/authorities/local/
+                      root ${certDir}
                     }
                 }
                 respond / 404
@@ -169,9 +194,21 @@
         httpsPort = config.caddy.httpsPort;
         # Make Caddy's otherwise implicit admin listener explicit and configurable.
         # Abort before redir and route so lanOnly guards every handler
+        # Skip installing the root into the system trust store, which is read-only on NixOS
         globalConfig = ''
           admin localhost:${toString config.caddy.adminPort}
           order abort first
+          skip_install_trust
+        ''
+        + lib.optionalString useCa ''
+          pki {
+            ca local {
+              root {
+                cert ${caCert}
+                key ${config.age.secrets.caddy-ca-key.path}
+              }
+            }
+          }
         '';
         virtualHosts = lib.mkMerge [
           defaultHosts
@@ -202,6 +239,14 @@
         preStart = ''
           mkdir -p ${caddyPkiDir}
           chown -R caddy:caddy ${caddyDataDir}
+        ''
+        # Caddy reuses a stored intermediate even when another root signed it, so drop it and its leaves
+        + lib.optionalString useCa ''
+          if [ -e ${caddyPkiDir}/intermediate.crt ] \
+            && ! ${lib.getExe pkgs.openssl} verify -CAfile ${caCert} ${caddyPkiDir}/intermediate.crt >/dev/null 2>&1; then
+            rm -f ${caddyPkiDir}/intermediate.crt ${caddyPkiDir}/intermediate.key
+            rm -rf ${caddyDataDir}/certificates/local
+          fi
         '';
 
         # certutil is required to install internal root cert when using tls internal
@@ -228,6 +273,14 @@
     };
 
     assertions = lib.flatten [
+      {
+        assertion = hasCaKey == hasCaCert;
+        message = ''
+          caddy: the host's secrets have only one of caddy-ca-key.age and caddy-ca.crt.
+              Restore the missing one, or delete both and run 'nix run .#caddy-ca -- <host>'.
+        '';
+      }
+
       (lib.mapAttrsToList (name: svc: [
         # Public service but no publicDomain set
         {
