@@ -30,7 +30,10 @@
   wezterm.enable = true;
   yazi.enable = true;
   zed.enable = true;
-  zen-browser.enable = true;
+  zen-browser = {
+    enable = true;
+    certificates = [ ../../secrets/lab/caddy-ca.crt ];
+  };
 
   ##################
   # Configurations #
