@@ -21,6 +21,9 @@
 
   config = lib.mkIf config.t3code.enable {
 
+    # Keep telemetry off even if the package stops setting this in its wrapper
+    home.sessionVariables.T3CODE_TELEMETRY_ENABLED = "false";
+
     # Install t3code - a control surface for coding agents
     home.packages =
       let
