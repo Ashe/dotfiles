@@ -209,27 +209,15 @@
     };
 
     # Allow access to secrets
-    age.secrets =
-      lib.mkIf
-        (
-          config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/homepage-secrets.age"
-        )
-        {
-          homepage-secrets.mode = "0444";
-        };
+    sops.secrets = lib.mkIf (config.secrets.available ? homepage-secrets) {
+      homepage-secrets.mode = "0444";
+      homepage-secrets.restartUnits = [ "homepage-dashboard.service" ];
+    };
 
     # Pass secrets via systemd EnvironmentFile
-    systemd.services.homepage-dashboard =
-      lib.mkIf
-        (
-          config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/homepage-secrets.age"
-        )
-        {
-          serviceConfig.EnvironmentFile = config.age.secrets.homepage-secrets.path;
-
-          # The decrypted path never changes, so restart on the secret's contents instead
-          restartTriggers = [ (builtins.hashFile "sha256" config.age.secrets.homepage-secrets.file) ];
-        };
+    systemd.services.homepage-dashboard = lib.mkIf (config.secrets.available ? homepage-secrets) {
+      serviceConfig.EnvironmentFile = config.sops.secrets.homepage-secrets.path;
+    };
 
     # Expose homepage via caddy
     caddy.services.${config.homepage.subdomain}.port = config.homepage.port;

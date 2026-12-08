@@ -58,19 +58,13 @@
       "d /data/torrents/incomplete/books 0770 qbittorrent qbittorrent -"
     ];
 
-    # Register agenix secret for qbittorrent credentials
-    age.secrets =
-      lib.mkIf
-        (
-          config.agenix.secrets != null
-          && builtins.pathExists "${config.agenix.secrets}/qbittorrent-credentials.age"
-        )
-        {
-          qbittorrent-credentials = {
-            mode = "0400";
-            owner = "qbittorrent";
-          };
-        };
+    # Register the secret for qbittorrent credentials
+    sops.secrets = lib.mkIf (config.secrets.available ? qbittorrent-credentials) {
+      qbittorrent-credentials = {
+        mode = "0400";
+        owner = "qbittorrent";
+      };
+    };
 
     systemd.services.qbittorrent.serviceConfig = {
 
@@ -85,7 +79,7 @@
         (pkgs.writeShellScript "qbittorrent-inject-credentials" ''
           set -euo pipefail
 
-          CREDENTIALS_FILE="${config.age.secrets.qbittorrent-credentials.path}"
+          CREDENTIALS_FILE="${config.sops.secrets.qbittorrent-credentials.path}"
           CONFIG_FILE="/var/lib/qBittorrent/qBittorrent/config/qBittorrent.conf"
 
           # Credentials file format: first line = username, second line = password

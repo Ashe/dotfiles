@@ -140,16 +140,16 @@
 
     # Enable firewall bouncer to enforce crowdsec ban decisions
     services.crowdsec-firewall-bouncer =
-      lib.mkIf (builtins.hasAttr "crowdsec-bouncer-key" config.age.secrets)
+      lib.mkIf (config.secrets.available ? crowdsec-bouncer-key)
         {
           enable = true;
           registerBouncer.enable = false;
-          secrets.apiKeyPath = config.age.secrets.crowdsec-bouncer-key.path;
+          secrets.apiKeyPath = config.sops.secrets.crowdsec-bouncer-key.path;
         };
 
     # Ensure the bouncer is always registered
     systemd.services.crowdsec-bouncer-register =
-      lib.mkIf (builtins.hasAttr "crowdsec-bouncer-key" config.age.secrets)
+      lib.mkIf (config.secrets.available ? crowdsec-bouncer-key)
         {
           description = "Register CrowdSec firewall bouncer";
           after = [ "crowdsec.service" ];
@@ -158,7 +158,7 @@
             Type = "oneshot";
             ExecStart = pkgs.writeShellScript "crowdsec-bouncer-register" ''
               if ! /run/current-system/sw/bin/cscli bouncers list | grep -q firewall-bouncer; then
-                /run/current-system/sw/bin/cscli bouncers add firewall-bouncer --key $(cat ${config.age.secrets.crowdsec-bouncer-key.path})
+                /run/current-system/sw/bin/cscli bouncers add firewall-bouncer --key $(cat ${config.sops.secrets.crowdsec-bouncer-key.path})
               fi
             '';
           };
@@ -166,7 +166,7 @@
 
     # Ensure we are enrolled to crowdsec console
     systemd.services.crowdsec-console-enroll =
-      lib.mkIf (builtins.hasAttr "crowdsec-enrollment-key" config.age.secrets)
+      lib.mkIf (config.secrets.available ? crowdsec-enrollment-key)
         {
           description = "Enroll CrowdSec instance in console";
           after = [ "crowdsec.service" ];
@@ -177,7 +177,7 @@
               if [ ! -f /var/lib/crowdsec/console.yaml ]; then
                 /run/current-system/sw/bin/cscli console enroll \
                   --name ${config.server.domain} \
-                  $(cat ${config.age.secrets.crowdsec-enrollment-key.path}) || true
+                  $(cat ${config.sops.secrets.crowdsec-enrollment-key.path}) || true
                 touch /var/lib/crowdsec/console.yaml
               fi
             '';

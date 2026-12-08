@@ -7,8 +7,8 @@
 
 let
   # nix run .#caddy-ca -- <host> puts a root CA's key and cert next to the host's other secrets
-  secretsDir = config.agenix.secrets;
-  hasCaKey = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca-key.age";
+  secretsDir = config.secrets.directory;
+  hasCaKey = config.secrets.available ? caddy-ca-key;
   hasCaCert = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca.crt";
   useCa = hasCaKey && hasCaCert;
 
@@ -89,7 +89,7 @@ in
   config = lib.mkIf config.caddy.enable {
 
     # Caddy reads the root CA key itself
-    age.secrets = lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; };
+    sops.secrets = lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; };
 
     # Enable caddy, a reverse proxy that allows access to services via subdomains
     services.caddy =
@@ -205,7 +205,7 @@ in
             ca local {
               root {
                 cert ${caCert}
-                key ${config.age.secrets.caddy-ca-key.path}
+                key ${config.sops.secrets.caddy-ca-key.path}
               }
             }
           }
@@ -276,7 +276,7 @@ in
       {
         assertion = hasCaKey == hasCaCert;
         message = ''
-          caddy: the host's secrets have only one of caddy-ca-key.age and caddy-ca.crt.
+          caddy: the host's secrets have only one of caddy-ca-key.sops and caddy-ca.crt.
               Restore the missing one, or delete both and run 'nix run .#caddy-ca -- <host>'.
         '';
       }

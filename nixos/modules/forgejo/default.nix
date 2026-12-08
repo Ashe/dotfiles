@@ -113,34 +113,27 @@
     ];
 
     # Ensure credentials are accessible
-    age.secrets.forgejo-credentials.mode = lib.mkIf (
-      config.agenix.secrets != null
-      && builtins.pathExists "${config.agenix.secrets}/forgejo-credentials.age"
-    ) "0444";
+    sops.secrets.forgejo-credentials = lib.mkIf (config.secrets.available ? forgejo-credentials) {
+      mode = "0444";
+    };
 
     # Create default admin account
-    systemd.services.forgejo.preStart =
-      lib.mkIf
-        (
-          config.agenix.secrets != null
-          && builtins.pathExists "${config.agenix.secrets}/forgejo-credentials.age"
-        )
-        (
-          lib.mkAfter (
-            let
-              adminCmd = "${lib.getExe config.services.forgejo.package} admin user";
-              credentials = config.age.secrets.forgejo-credentials.path;
-              extractKey = key: "$(grep '^${key}=' ${credentials} | cut -d'=' -f2- | tr -d '\n')";
-            in
-            ''
-              ${adminCmd} create --admin \
-                  --email ${extractKey "EMAIL"} \
-                  --username ${extractKey "USER"} \
-                  --password ${extractKey "PASSWORD"} \
-                  || true
-            ''
-          )
-        );
+    systemd.services.forgejo.preStart = lib.mkIf (config.secrets.available ? forgejo-credentials) (
+      lib.mkAfter (
+        let
+          adminCmd = "${lib.getExe config.services.forgejo.package} admin user";
+          credentials = config.sops.secrets.forgejo-credentials.path;
+          extractKey = key: "$(grep '^${key}=' ${credentials} | cut -d'=' -f2- | tr -d '\n')";
+        in
+        ''
+          ${adminCmd} create --admin \
+              --email ${extractKey "EMAIL"} \
+              --username ${extractKey "USER"} \
+              --password ${extractKey "PASSWORD"} \
+              || true
+        ''
+      )
+    );
 
     # Create a wrapper around the forgejo package to allow for ssh
     # bin/forgejo is a makeWrapper script and wrappers must target an ELF, so use the

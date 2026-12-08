@@ -80,7 +80,9 @@ in
       ];
 
       # API keys and passwords, e.g. PROWLARR_API_KEY, QBITTORRENT_PASSWORD, HARDCOVER_API_KEY
-      EnvironmentFile = lib.mkIf (builtins.hasAttr "shelfmark-secrets" config.age.secrets) config.age.secrets.shelfmark-secrets.path;
+      EnvironmentFile = lib.mkIf (
+        config.secrets.available ? shelfmark-secrets
+      ) config.sops.secrets.shelfmark-secrets.path;
     };
 
     # Register shelfmark with the wireguard module so it runs inside the namespace

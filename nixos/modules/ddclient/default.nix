@@ -51,7 +51,7 @@ in
   config =
     let
       # Resolve effective values and filter to providers that are enabled and have a credential file
-      # Credential file: ddclient-<name>.age, containing ddclient config syntax credentials e.g.:
+      # Credential file: ddclient-<name>.sops, containing ddclient config syntax credentials e.g.:
       #   apikey=pk1_...
       #   secretapikey=sk1_...
       active =
@@ -69,19 +69,16 @@ in
             }
           )
           (
-            lib.filterAttrs (
-              name: svc:
-              svc.enable
-              && config.agenix.secrets != null
-              && builtins.pathExists "${config.agenix.secrets}/ddclient-${name}.age"
-            ) (removeAttrs config.ddclient [ "checkPort" ])
+            lib.filterAttrs (name: svc: svc.enable && config.secrets.available ? "ddclient-${name}") (
+              removeAttrs config.ddclient [ "checkPort" ]
+            )
           );
 
     in
     lib.mkIf (active != { }) {
 
       # Mode 0444 so the DynamicUser service process can read each provider's credential file
-      age.secrets = lib.mapAttrs' (
+      sops.secrets = lib.mapAttrs' (
         name: _: lib.nameValuePair "ddclient-${name}" { mode = "0444"; }
       ) active;
 
@@ -105,7 +102,7 @@ in
             ''
             + lib.concatStringsSep "\n" (
               lib.mapAttrsToList (name: svc: ''
-                cat ${config.age.secrets."ddclient-${name}".path} >> "$CONF"
+                cat ${config.sops.secrets."ddclient-${name}".path} >> "$CONF"
                 printf '\nprotocol=${svc.protocol}\nroot-domain=${svc.domain}\n${
                   lib.concatStringsSep "," (map (sub: "${sub}.${svc.domain}") svc.subdomains)
                 }\n\n' >> "$CONF"

@@ -105,41 +105,34 @@ in
 
     # AutoKuma syncs declarative monitors into uptime-kuma via its socket API.
     # Enabled only once the credentials secret exists — create it first, then redeploy.
-    age.secrets.uptime-kuma-credentials.mode = lib.mkIf (
-      config.agenix.secrets != null
-      && builtins.pathExists "${config.agenix.secrets}/uptime-kuma-credentials.age"
-    ) "0444";
+    sops.secrets.uptime-kuma-credentials = lib.mkIf (
+      config.secrets.available ? uptime-kuma-credentials
+    ) { mode = "0444"; };
 
-    systemd.services.autokuma =
-      lib.mkIf
-        (
-          config.agenix.secrets != null
-          && builtins.pathExists "${config.agenix.secrets}/uptime-kuma-credentials.age"
-        )
-        {
-          description = "AutoKuma — declarative Uptime Kuma monitor sync";
-          after = [ "uptime-kuma.service" ];
-          requires = [ "uptime-kuma.service" ];
-          wantedBy = [ "multi-user.target" ];
-          environment = {
-            AUTOKUMA__KUMA__URL = "http://127.0.0.1:${toString config.uptime-kuma.port}";
-            AUTOKUMA__STATIC_MONITORS = "${monitorsDir}";
-            AUTOKUMA__DOCKER__ENABLED = "false";
-            AUTOKUMA__FILES__FOLLOW_SYMLINKS = "true";
-            AUTOKUMA__DATA_PATH = "/var/lib/autokuma";
-            RUST_LOG = "autokuma=info";
-          };
-          serviceConfig = {
-            Type = "simple";
-            ExecStart = "${pkgs.autokuma}/bin/autokuma";
-            EnvironmentFile = config.age.secrets.uptime-kuma-credentials.path;
-            DynamicUser = true;
-            StateDirectory = "autokuma";
-            Restart = "on-failure";
-            RestartSec = "10s";
-            LogRateLimitIntervalSec = 0;
-          };
-        };
+    systemd.services.autokuma = lib.mkIf (config.secrets.available ? uptime-kuma-credentials) {
+      description = "AutoKuma — declarative Uptime Kuma monitor sync";
+      after = [ "uptime-kuma.service" ];
+      requires = [ "uptime-kuma.service" ];
+      wantedBy = [ "multi-user.target" ];
+      environment = {
+        AUTOKUMA__KUMA__URL = "http://127.0.0.1:${toString config.uptime-kuma.port}";
+        AUTOKUMA__STATIC_MONITORS = "${monitorsDir}";
+        AUTOKUMA__DOCKER__ENABLED = "false";
+        AUTOKUMA__FILES__FOLLOW_SYMLINKS = "true";
+        AUTOKUMA__DATA_PATH = "/var/lib/autokuma";
+        RUST_LOG = "autokuma=info";
+      };
+      serviceConfig = {
+        Type = "simple";
+        ExecStart = "${pkgs.autokuma}/bin/autokuma";
+        EnvironmentFile = config.sops.secrets.uptime-kuma-credentials.path;
+        DynamicUser = true;
+        StateDirectory = "autokuma";
+        Restart = "on-failure";
+        RestartSec = "10s";
+        LogRateLimitIntervalSec = 0;
+      };
+    };
 
     # Expose uptime-kuma via caddy
     caddy.services.${config.uptime-kuma.subdomain}.port = config.uptime-kuma.port;

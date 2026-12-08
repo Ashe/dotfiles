@@ -8,9 +8,7 @@
 let
   cfg = config.suwayomi;
   user = config.services.suwayomi-server.user;
-  hasSecrets =
-    config.agenix.secrets != null
-    && builtins.pathExists "${config.agenix.secrets}/suwayomi-secrets.age";
+  hasSecrets = config.secrets.available ? suwayomi-secrets;
   byparr = config.arrstack.enable && config.arrstack.byparr.enable;
 
   # Run inside the WireGuard namespace when there is one, like qBittorrent
@@ -54,7 +52,7 @@ in
     assertions = [
       {
         assertion = cfg.enable == "public" -> hasSecrets;
-        message = "suwayomi: public = true requires suwayomi-secrets.age so basic auth is enabled";
+        message = "suwayomi: public = true requires suwayomi-secrets.sops so basic auth is enabled";
       }
     ];
 
@@ -122,7 +120,7 @@ in
     # The upstream module sets no sandboxing. Extensions are third-party code fetched at
     # runtime, so lock the service down to its state directory, downloads and the network.
     systemd.services.suwayomi-server.serviceConfig = {
-      EnvironmentFile = lib.mkIf hasSecrets config.age.secrets.suwayomi-secrets.path;
+      EnvironmentFile = lib.mkIf hasSecrets config.sops.secrets.suwayomi-secrets.path;
 
       UMask = "0022";
       ReadWritePaths = [ cfg.downloadsPath ];

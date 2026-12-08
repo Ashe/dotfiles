@@ -79,7 +79,7 @@
             RemainAfterExit = true;
             ExecStart =
               let
-                secretPath = config.age.secrets.wireguard-conf.path;
+                secretPath = config.sops.secrets.wireguard-conf.path;
                 grep = "${pkgs.gnugrep}/bin/grep";
                 awk = "${pkgs.gawk}/bin/awk";
                 ip = "${pkgs.iproute2}/bin/ip";
@@ -231,7 +231,9 @@
     ];
 
     # Ensure config secret is accessible
-    age.secrets.wireguard-conf.mode = "0400";
+    sops.secrets.wireguard-conf = lib.mkIf (config.secrets.available ? wireguard-conf) {
+      mode = "0400";
+    };
 
     # Monitor wireguard with uptime-kuma
     uptime-kuma.monitors.wireguard = {
@@ -249,9 +251,8 @@
     # Assert that a wireguard config file is provided
     assertions = [
       {
-        assertion =
-          config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/wireguard-conf.age";
-        message = "wireguard: wireguard-conf.age secret is required but was not found in ${config.agenix.secrets}";
+        assertion = config.secrets.available ? wireguard-conf;
+        message = "wireguard: wireguard-conf.sops is required in the host's secrets directory";
       }
     ];
   };

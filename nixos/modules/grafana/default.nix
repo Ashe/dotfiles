@@ -123,8 +123,8 @@
           root_url = "https://${config.grafana.subdomain}.${config.server.domain}/";
         };
         security.secret_key = lib.mkIf (
-          config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/grafana-key.age"
-        ) "$__file{${config.age.secrets.grafana-key.path}}";
+          config.secrets.available ? grafana-key
+        ) "$__file{${config.sops.secrets.grafana-key.path}}";
       };
       provision = {
         enable = true;
@@ -152,13 +152,10 @@
     };
 
     # Ensure grafana secrets are accessible
-    age.secrets.grafana-key =
-      lib.mkIf
-        (config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/grafana-key.age")
-        {
-          owner = "grafana";
-          mode = "0400";
-        };
+    sops.secrets.grafana-key = lib.mkIf (config.secrets.available ? grafana-key) {
+      owner = "grafana";
+      mode = "0400";
+    };
 
     # -------------------------------------------------------------------------
     # Loki

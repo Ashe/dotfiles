@@ -7,9 +7,7 @@
 let
   cfg = config.kavita;
   dataDir = config.services.kavita.dataDir;
-  hasTokenKey =
-    config.agenix.secrets != null
-    && builtins.pathExists "${config.agenix.secrets}/kavita-token-key.age";
+  hasTokenKey = config.secrets.available ? kavita-token-key;
 in
 {
   options.kavita = {
@@ -54,14 +52,14 @@ in
     assertions = [
       {
         assertion = hasTokenKey;
-        message = "kavita: requires kavita-token-key.age, which signs Kavita's login tokens";
+        message = "kavita: requires kavita-token-key.sops, which signs Kavita's login tokens";
       }
     ];
 
     services.kavita = {
       enable = true;
       # Fills the default "@token_key@" placeholder in appsettings.json at startup
-      credentials.token_key = config.age.secrets.kavita-token-key.path;
+      credentials.token_key = config.sops.secrets.kavita-token-key.path;
       settings = {
         Port = cfg.port;
         IpAddresses = "127.0.0.1";

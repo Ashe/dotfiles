@@ -5,9 +5,7 @@
 }:
 
 let
-  hasSecrets =
-    config.agenix.secrets != null
-    && builtins.pathExists "${config.agenix.secrets}/configarr-secrets.age";
+  hasSecrets = config.secrets.available ? configarr-secrets;
 in
 {
   options.arrstack.configarr = lib.mkEnableOption "configarr (TRaSH Guide sync)" // {
@@ -24,7 +22,7 @@ in
       }
 
       (lib.mkIf hasSecrets {
-        age.secrets.configarr-secrets.mode = "0444";
+        sops.secrets.configarr-secrets.mode = "0444";
 
         systemd.services.configarr = {
           description = "configarr: sync TRaSH Guide configurations to Sonarr/Radarr";
@@ -45,7 +43,7 @@ in
               + " -e CONFIG_LOCATION=/app/config.yml"
               + " -e SECRETS_LOCATION=/app/secrets.yml"
               + " -v ${./configarr.yml}:/app/config.yml:ro"
-              + " -v ${config.age.secrets.configarr-secrets.path}:/app/secrets.yml:ro"
+              + " -v ${config.sops.secrets.configarr-secrets.path}:/app/secrets.yml:ro"
               + " -v /var/lib/arrstack/configarr/repos:/app/repos"
               + " ghcr.io/raydak-labs/configarr:latest";
           };

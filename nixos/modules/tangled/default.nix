@@ -8,8 +8,7 @@ let
   domain =
     if config.tangled.enable == "public" then config.server.publicDomain else config.server.domain;
   hostname = "${config.tangled.subdomain}.${domain}";
-  hasSecrets =
-    config.agenix.secrets != null && builtins.pathExists "${config.agenix.secrets}/tangled-secrets.age";
+  hasSecrets = config.secrets.available ? tangled-secrets;
 in
 {
   options.tangled = {
@@ -58,7 +57,7 @@ in
   config = lib.mkIf (config.tangled.enable != null) {
 
     # Must contain KNOT_MASTER_KEY and KNOT_CONTACT_EMAIL
-    age.secrets = lib.mkIf hasSecrets { tangled-secrets = { }; };
+    sops.secrets = lib.mkIf hasSecrets { tangled-secrets = { }; };
 
     services.tangled.knot-rs = {
       enable = true;
@@ -66,7 +65,7 @@ in
       # HTTP stays behind Caddy, SSH port is opened below
       openFirewall = false;
 
-      environmentFile = lib.mkIf hasSecrets config.age.secrets.tangled-secrets.path;
+      environmentFile = lib.mkIf hasSecrets config.sops.secrets.tangled-secrets.path;
 
       settings = {
         server = {
@@ -143,7 +142,7 @@ in
       }
       {
         assertion = hasSecrets;
-        message = "tangled.enable is set but tangled-secrets.age doesn't exist. It needs KNOT_MASTER_KEY=$(openssl rand -base64 32) and KNOT_CONTACT_EMAIL.";
+        message = "tangled.enable is set but tangled-secrets.sops doesn't exist. It needs KNOT_MASTER_KEY=$(openssl rand -base64 32) and KNOT_CONTACT_EMAIL.";
       }
       {
         assertion =

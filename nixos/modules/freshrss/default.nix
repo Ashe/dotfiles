@@ -47,9 +47,7 @@
   config = lib.mkIf config.freshrss.enable (
     let
       vhost = "${config.freshrss.subdomain}.${config.server.domain}";
-      credentialsPresent =
-        config.agenix.secrets != null
-        && builtins.pathExists "${config.agenix.secrets}/freshrss-secrets.age";
+      credentialsPresent = config.secrets.available ? freshrss-secrets;
     in
     {
 
@@ -61,11 +59,11 @@
         baseUrl = "https://${vhost}";
         webserver = "caddy";
         virtualHost = vhost;
-        passwordFile = lib.mkIf credentialsPresent config.age.secrets.freshrss-secrets.path;
+        passwordFile = lib.mkIf credentialsPresent config.sops.secrets.freshrss-secrets.path;
       };
 
       # Ensure credentials are accessible
-      age.secrets.freshrss-secrets = lib.mkIf credentialsPresent {
+      sops.secrets.freshrss-secrets = lib.mkIf credentialsPresent {
         mode = "0444";
         owner = "freshrss";
         group = "freshrss";
