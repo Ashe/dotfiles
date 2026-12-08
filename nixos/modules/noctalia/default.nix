@@ -52,6 +52,15 @@
     # Noctalia won't start otherwise.
     systemd.user.services.noctalia.before = lib.mkForce [ ];
 
+    # Keep the shell and portal running through switches like the compositor, since restarting them crashes T3 Code
+    systemd.user.services = {
+      noctalia.restartIfChanged = false;
+      xdg-desktop-portal-umbriel = {
+        restartIfChanged = false;
+        enableDefaultPath = false;
+      };
+    };
+
     # Enable the Noctalia login manager
     services.displayManager.noctalia-greeter = {
       enable = true;
