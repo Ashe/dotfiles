@@ -18,6 +18,7 @@
   };
 
   agenix.secrets = "${inputs.self}/secrets/lab";
+  secrets.directory = "${inputs.self}/secrets/lab";
 
   ssh.enable = true;
   adguard.enable = true;
