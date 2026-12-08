@@ -1,14 +1,14 @@
 {
   writeShellApplication,
   openssl,
-  agenix,
+  sops,
 }:
 
 writeShellApplication {
   name = "caddy-ca";
   runtimeInputs = [
     openssl
-    agenix
+    sops
   ];
   text = ''
     usage() {
@@ -23,18 +23,13 @@ writeShellApplication {
     fi
     host=$1
 
-    if [ ! -f flake.nix ] || [ ! -f secrets/secrets.nix ]; then
+    if [ ! -f flake.nix ] || [ ! -f .sops.yaml ]; then
       echo "error: run this from the root of the dotfiles repo" >&2
       exit 1
     fi
-    if [ ! -f "secrets/$host/key.pub" ]; then
-      echo "error: secrets/$host/key.pub not found, so there's no key to encrypt to" >&2
-      exit 1
-    fi
-
-    key_age="secrets/$host/caddy-ca-key.age"
+    key_sops="secrets/$host/caddy-ca-key.sops"
     cert="secrets/$host/caddy-ca.crt"
-    for f in "$key_age" "$cert"; do
+    for f in "$key_sops" "$cert"; do
       if [ -e "$f" ]; then
         echo "error: $f already exists. Delete both files first to replace the CA" >&2
         exit 1
@@ -60,11 +55,14 @@ writeShellApplication {
 
     openssl x509 -in "$tmp/ca.crt" -noout -ext nameConstraints
 
-    (cd secrets && TMPDIR="$tmp" agenix -e "$host/caddy-ca-key.age" <"$tmp/ca.key")
+    # Recipients come from .sops.yaml, which fails here if it has no rule for this host
+    env -u SOPS_AGE_RECIPIENTS sops encrypt --filename-override "$key_sops" \
+      --input-type binary --output-type binary "$tmp/ca.key" >"$tmp/ca-key.sops"
+    mv "$tmp/ca-key.sops" "$key_sops"
     cp "$tmp/ca.crt" "$cert"
 
     echo
-    echo "Created $key_age and $cert"
+    echo "Created $key_sops and $cert"
     echo "Run jj st so the flake sees both files, then switch $host to start using the CA"
   '';
 }

@@ -1,7 +1,6 @@
 {
   nix = import ./nix;
   server = import ./server;
-  agenix = import ./agenix;
   secrets = import ./secrets;
   adguard = import ./adguard;
   arrstack = import ./arrstack;

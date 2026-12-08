@@ -4,10 +4,6 @@
     multiverse.url = "github:fzakaria/nixpkgs-multiverse";
     nur.url = "github:nix-community/NUR";
     nixgl.url = "github:nix-community/nixGL";
-    agenix = {
-      url = "github:ryantm/agenix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
