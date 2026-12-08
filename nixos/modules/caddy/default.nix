@@ -8,7 +8,7 @@
 let
   # nix run .#caddy-ca -- <host> puts a root CA's key and cert next to the host's other secrets
   secretsDir = config.secrets.directory;
-  hasCaKey = config.secrets.available ? caddy-ca-key;
+  hasCaKey = config.secrets.available ? caddy-ca-private-key;
   hasCaCert = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca.crt";
   useCa = hasCaKey && hasCaCert;
 
@@ -90,7 +90,9 @@ in
 
     # Caddy reads the root CA key itself
     sops.secrets = lib.mkMerge [
-      (lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; })
+      (lib.mkIf (config.secrets.available ? caddy-ca-key) {
+        caddy-ca-key.owner = config.services.caddy.user;
+      })
       (lib.mkIf (config.secrets.available ? caddy-ca-private-key) {
         caddy-ca-private-key.owner = config.services.caddy.user;
       })
@@ -210,7 +212,7 @@ in
             ca local {
               root {
                 cert ${caCert}
-                key ${config.sops.secrets.caddy-ca-key.path}
+                key ${config.sops.secrets.caddy-ca-private-key.path}
               }
             }
           }

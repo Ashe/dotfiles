@@ -79,7 +79,7 @@
             RemainAfterExit = true;
             ExecStart =
               let
-                secretPath = config.sops.secrets.wireguard-conf.path;
+                secretPath = config.sops.templates.wireguard-conf.path;
                 grep = "${pkgs.gnugrep}/bin/grep";
                 awk = "${pkgs.gawk}/bin/awk";
                 ip = "${pkgs.iproute2}/bin/ip";
@@ -277,8 +277,8 @@
     # Assert that a wireguard config file is provided
     assertions = [
       {
-        assertion = config.secrets.available ? wireguard-conf;
-        message = "wireguard: wireguard-conf.sops is required in the host's secrets directory";
+        assertion = config.sops.templates ? wireguard-conf;
+        message = "wireguard: the host's secrets file needs wireguard-private-key, wireguard-address, wireguard-dns, wireguard-peer-public-key, wireguard-peer-allowed-ips, wireguard-peer-endpoint and wireguard-comment-1";
       }
     ];
   };

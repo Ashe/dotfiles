@@ -93,7 +93,7 @@
         (pkgs.writeShellScript "qbittorrent-inject-credentials" ''
           set -euo pipefail
 
-          CREDENTIALS_FILE="${config.sops.secrets.qbittorrent-credentials.path}"
+          CREDENTIALS_FILE="${config.sops.templates.qbittorrent-credentials.path}"
           CONFIG_FILE="/var/lib/qBittorrent/qBittorrent/config/qBittorrent.conf"
 
           # Credentials file format: first line = username, second line = password

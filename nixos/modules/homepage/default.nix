@@ -242,6 +242,7 @@
         ])
         {
           mode = "0444";
+          restartUnits = [ "homepage-dashboard.service" ];
           content = lib.concatMapStrings (line: line + "\n") [
             config.sops.placeholder.homepage-comment-1
             "HOMEPAGE_VAR_ADGUARD_USER=${config.sops.placeholder.adguard-username}"
@@ -284,12 +285,11 @@
         };
     sops.secrets = lib.mkIf (config.secrets.available ? homepage-secrets) {
       homepage-secrets.mode = "0444";
-      homepage-secrets.restartUnits = [ "homepage-dashboard.service" ];
     };
 
     # Pass secrets via systemd EnvironmentFile
-    systemd.services.homepage-dashboard = lib.mkIf (config.secrets.available ? homepage-secrets) {
-      serviceConfig.EnvironmentFile = config.sops.secrets.homepage-secrets.path;
+    systemd.services.homepage-dashboard = lib.mkIf (config.sops.templates ? homepage-secrets) {
+      serviceConfig.EnvironmentFile = config.sops.templates.homepage-secrets.path;
     };
 
     # Expose homepage via caddy

@@ -123,8 +123,8 @@
           root_url = "https://${config.grafana.subdomain}.${config.server.domain}/";
         };
         security.secret_key = lib.mkIf (
-          config.secrets.available ? grafana-key
-        ) "$__file{${config.sops.secrets.grafana-key.path}}";
+          config.secrets.available ? grafana-secret-key
+        ) "$__file{${config.sops.secrets.grafana-secret-key.path}}";
       };
       provision = {
         enable = true;

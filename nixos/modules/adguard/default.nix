@@ -84,20 +84,22 @@
     # Only writes users if they aren't already present, avoiding clobbering
     # any changes AdGuard has written back to its own config file.
     sops.secrets.adguard-key = lib.mkIf (config.secrets.available ? adguard-key) { mode = "0444"; };
-    systemd.services.adguardhome.preStart = lib.mkIf (config.secrets.available ? adguard-key) (
-      let
-        adguardConfig = "/var/lib/AdGuardHome/AdGuardHome.yaml";
-        secretPath = config.sops.secrets.adguard-key.path;
-      in
-      ''
-        if [ -f ${adguardConfig} ] && ! ${pkgs.gnugrep}/bin/grep -q "^users:" ${adguardConfig}; then
-          hash=$(cat ${secretPath})
-          echo "users:" >> ${adguardConfig}
-          echo "  - name: admin" >> ${adguardConfig}
-          echo "    password: $hash" >> ${adguardConfig}
-        fi
-      ''
-    );
+    systemd.services.adguardhome.preStart =
+      lib.mkIf (config.secrets.available ? adguard-password-hash)
+        (
+          let
+            adguardConfig = "/var/lib/AdGuardHome/AdGuardHome.yaml";
+            secretPath = config.sops.secrets.adguard-password-hash.path;
+          in
+          ''
+            if [ -f ${adguardConfig} ] && ! ${pkgs.gnugrep}/bin/grep -q "^users:" ${adguardConfig}; then
+              hash=$(cat ${secretPath})
+              echo "users:" >> ${adguardConfig}
+              echo "  - name: admin" >> ${adguardConfig}
+              echo "    password: $hash" >> ${adguardConfig}
+            fi
+          ''
+        );
 
     # Allow LAN devices to query AdGuard DNS
     networking.firewall = {

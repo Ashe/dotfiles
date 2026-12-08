@@ -133,11 +133,11 @@
     };
 
     # Create default admin account
-    systemd.services.forgejo.preStart = lib.mkIf (config.secrets.available ? forgejo-credentials) (
+    systemd.services.forgejo.preStart = lib.mkIf (config.sops.templates ? forgejo-credentials) (
       lib.mkAfter (
         let
           adminCmd = "${lib.getExe config.services.forgejo.package} admin user";
-          credentials = config.sops.secrets.forgejo-credentials.path;
+          credentials = config.sops.templates.forgejo-credentials.path;
           extractKey = key: "$(grep '^${key}=' ${credentials} | cut -d'=' -f2- | tr -d '\n')";
         in
         ''

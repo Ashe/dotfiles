@@ -47,7 +47,7 @@
   config = lib.mkIf config.freshrss.enable (
     let
       vhost = "${config.freshrss.subdomain}.${config.server.domain}";
-      credentialsPresent = config.secrets.available ? freshrss-secrets;
+      credentialsPresent = config.secrets.available ? freshrss-admin-password;
     in
     {
 
@@ -59,7 +59,7 @@
         baseUrl = "https://${vhost}";
         webserver = "caddy";
         virtualHost = vhost;
-        passwordFile = lib.mkIf credentialsPresent config.sops.secrets.freshrss-secrets.path;
+        passwordFile = lib.mkIf credentialsPresent config.sops.secrets.freshrss-admin-password.path;
       };
 
       # Ensure credentials are accessible
@@ -70,7 +70,7 @@
             owner = "freshrss";
             group = "freshrss";
           };
-      sops.secrets.freshrss-secrets = lib.mkIf credentialsPresent {
+      sops.secrets.freshrss-secrets = lib.mkIf (config.secrets.available ? freshrss-secrets) {
         mode = "0444";
         owner = "freshrss";
         group = "freshrss";

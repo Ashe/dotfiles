@@ -8,7 +8,7 @@
 let
   cfg = config.suwayomi;
   user = config.services.suwayomi-server.user;
-  hasSecrets = config.secrets.available ? suwayomi-secrets;
+  hasSecrets = config.sops.templates ? suwayomi-secrets;
   byparr = config.arrstack.enable && config.arrstack.byparr.enable;
 
   # Run inside the WireGuard namespace when there is one, like qBittorrent
@@ -52,7 +52,7 @@ in
     assertions = [
       {
         assertion = cfg.enable == "public" -> hasSecrets;
-        message = "suwayomi: public = true requires suwayomi-secrets.sops so basic auth is enabled";
+        message = "suwayomi: public = true requires suwayomi-username and suwayomi-password in the host's secrets file so basic auth is enabled";
       }
     ];
 
@@ -131,7 +131,7 @@ in
         };
 
     systemd.services.suwayomi-server.serviceConfig = {
-      EnvironmentFile = lib.mkIf hasSecrets config.sops.secrets.suwayomi-secrets.path;
+      EnvironmentFile = lib.mkIf hasSecrets config.sops.templates.suwayomi-secrets.path;
 
       UMask = "0022";
       ReadWritePaths = [ cfg.downloadsPath ];

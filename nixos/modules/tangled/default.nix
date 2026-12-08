@@ -8,7 +8,10 @@ let
   domain =
     if config.tangled.enable == "public" then config.server.publicDomain else config.server.domain;
   hostname = "${config.tangled.subdomain}.${domain}";
-  hasSecrets = config.secrets.available ? tangled-secrets;
+  hasSecrets = lib.all (k: config.secrets.available ? ${k}) [
+    "tangled-contact-email"
+    "tangled-knot-master-key"
+  ];
 in
 {
   options.tangled = {
@@ -54,120 +57,110 @@ in
     };
   };
 
-  config = lib.mkMerge [
-    {
-      sops.templates.tangled-secrets =
-        lib.mkIf
-          (lib.all (k: config.secrets.available ? ${k}) [
-            "tangled-contact-email"
-            "tangled-knot-master-key"
-          ])
-          {
-            content = lib.concatMapStrings (line: line + "\n") [
-              "KNOT_MASTER_KEY=${config.sops.placeholder.tangled-knot-master-key}"
-              "KNOT_CONTACT_EMAIL=${config.sops.placeholder.tangled-contact-email}"
-            ];
-          };
-    }
-    (lib.mkIf (config.tangled.enable != null) {
+  config = lib.mkIf (config.tangled.enable != null) {
 
-      # Must contain KNOT_MASTER_KEY and KNOT_CONTACT_EMAIL
-      sops.secrets = lib.mkIf hasSecrets { tangled-secrets = { }; };
+    # Must contain KNOT_MASTER_KEY and KNOT_CONTACT_EMAIL
+    sops.secrets = lib.mkIf (config.secrets.available ? tangled-secrets) { tangled-secrets = { }; };
+    sops.templates.tangled-secrets = lib.mkIf hasSecrets {
+      content = lib.concatMapStrings (line: line + "\n") [
+        "KNOT_MASTER_KEY=${config.sops.placeholder.tangled-knot-master-key}"
+        "KNOT_CONTACT_EMAIL=${config.sops.placeholder.tangled-contact-email}"
+      ];
+    };
 
-      services.tangled.knot-rs = {
-        enable = true;
+    services.tangled.knot-rs = {
+      enable = true;
 
-        # HTTP stays behind Caddy, SSH port is opened below
-        openFirewall = false;
+      # HTTP stays behind Caddy, SSH port is opened below
+      openFirewall = false;
 
-        environmentFile = lib.mkIf hasSecrets config.sops.secrets.tangled-secrets.path;
+      environmentFile = lib.mkIf hasSecrets config.sops.templates.tangled-secrets.path;
 
-        settings = {
-          server = {
-            inherit hostname;
-            admins = config.tangled.admins;
-            listen_addr = "127.0.0.1:${toString config.tangled.port}";
-            ssh_listen_addr = "[::]:${toString config.tangled.sshPort}";
-          };
-
-          # Required by the module, overridden by KNOT_CONTACT_EMAIL from the secret
-          contact.email = "unset@example.invalid";
-          git.object_format = "sha256";
-          atproto.plc_directory = config.tangled.plcDirectory;
-
-          # Rate limit per client rather than per Caddy
-          xrpc = {
-            trusted_proxy_header = "x-forwarded-for";
-            trusted_proxies = [
-              "127.0.0.1"
-              "::1"
-            ];
-          };
+      settings = {
+        server = {
+          inherit hostname;
+          admins = config.tangled.admins;
+          listen_addr = "127.0.0.1:${toString config.tangled.port}";
+          ssh_listen_addr = "[::]:${toString config.tangled.sshPort}";
         };
-      };
 
-      # Expose the knot via Caddy
-      caddy.services.${config.tangled.subdomain} = {
-        port = config.tangled.port;
-        public = config.tangled.enable == "public";
-      };
+        # Required by the module, overridden by KNOT_CONTACT_EMAIL from the secret
+        contact.email = "unset@example.invalid";
+        git.object_format = "sha256";
+        atproto.plc_directory = config.tangled.plcDirectory;
 
-      # Allow knot ssh port through firewall
-      networking.firewall.allowedTCPPorts = [ config.tangled.sshPort ];
-
-      # Monitor knot HTTP availability via uptime-kuma
-      uptime-kuma.monitors.tangled-knot = {
-        port = config.tangled.port;
-        path = "/xrpc/_health";
-      };
-
-      # CrowdSec — parse the knot's systemd journal for threats.
-      # Named after the Caddy service, as public Caddy services require.
-      crowdsec.acquisitions.${config.tangled.subdomain} = {
-        journalmatch = "_SYSTEMD_UNIT=knot-rs.service";
-        type = "syslog";
-      };
-
-      # Create Tangled entry for homepage
-      homepage.services.Tangled = {
-        icon = "si-tangled";
-        description = "Git knot";
-        href = "https://tangled.org/settings/knots";
-        ping = "http://127.0.0.1:${toString config.tangled.port}/xrpc/_health";
-
-        # Count hosted repos, each one is its own atproto account
-        widget = {
-          type = "customapi";
-          url = "http://127.0.0.1:${toString config.tangled.port}/xrpc/com.atproto.sync.listRepos?limit=1000";
-          mappings = [
-            {
-              field = "repos";
-              label = "Repos";
-              format = "size";
-            }
+        # Rate limit per client rather than per Caddy
+        xrpc = {
+          trusted_proxy_header = "x-forwarded-for";
+          trusted_proxies = [
+            "127.0.0.1"
+            "::1"
           ];
         };
       };
+    };
 
-      assertions = [
-        {
-          assertion =
-            config.tangled.enable != "public" || config.tangled.admins != [ "did:plc:unclaimed-local-knot" ];
-          message = "tangled.enable is \"public\" but tangled.admins is still the placeholder. Set a real atproto DID.";
-        }
-        {
-          assertion = hasSecrets;
-          message = "tangled.enable is set but tangled-secrets.sops doesn't exist. It needs KNOT_MASTER_KEY=$(openssl rand -base64 32) and KNOT_CONTACT_EMAIL.";
-        }
-        {
-          assertion =
-            !config.ssh.enable
-            || !(lib.elem config.tangled.sshPort (
-              [ config.ssh.local.port ] ++ lib.optional config.ssh.public.enable config.ssh.public.port
-            ));
-          message = "tangled.sshPort (${toString config.tangled.sshPort}) clashes with ssh.local.port or ssh.public.port.";
-        }
-      ];
-    })
-  ];
+    # Expose the knot via Caddy
+    caddy.services.${config.tangled.subdomain} = {
+      port = config.tangled.port;
+      public = config.tangled.enable == "public";
+    };
+
+    # Allow knot ssh port through firewall
+    networking.firewall.allowedTCPPorts = [ config.tangled.sshPort ];
+
+    # Monitor knot HTTP availability via uptime-kuma
+    uptime-kuma.monitors.tangled-knot = {
+      port = config.tangled.port;
+      path = "/xrpc/_health";
+    };
+
+    # CrowdSec — parse the knot's systemd journal for threats.
+    # Named after the Caddy service, as public Caddy services require.
+    crowdsec.acquisitions.${config.tangled.subdomain} = {
+      journalmatch = "_SYSTEMD_UNIT=knot-rs.service";
+      type = "syslog";
+    };
+
+    # Create Tangled entry for homepage
+    homepage.services.Tangled = {
+      icon = "si-tangled";
+      description = "Git knot";
+      href = "https://tangled.org/settings/knots";
+      ping = "http://127.0.0.1:${toString config.tangled.port}/xrpc/_health";
+
+      # Count hosted repos, each one is its own atproto account
+      widget = {
+        type = "customapi";
+        url = "http://127.0.0.1:${toString config.tangled.port}/xrpc/com.atproto.sync.listRepos?limit=1000";
+        mappings = [
+          {
+            field = "repos";
+            label = "Repos";
+            format = "size";
+          }
+        ];
+      };
+    };
+
+    assertions = [
+      {
+        assertion =
+          config.tangled.enable != "public" || config.tangled.admins != [ "did:plc:unclaimed-local-knot" ];
+        message = "tangled.enable is \"public\" but tangled.admins is still the placeholder. Set a real atproto DID.";
+      }
+      {
+        assertion = hasSecrets;
+        message = "tangled.enable is set but the host's secrets file lacks tangled-knot-master-key (from openssl rand -base64 32) or tangled-contact-email.";
+      }
+      {
+        assertion =
+          !config.ssh.enable
+          || !(lib.elem config.tangled.sshPort (
+            [ config.ssh.local.port ] ++ lib.optional config.ssh.public.enable config.ssh.public.port
+          ));
+        message = "tangled.sshPort (${toString config.tangled.sshPort}) clashes with ssh.local.port or ssh.public.port.";
+      }
+    ];
+  };
 }

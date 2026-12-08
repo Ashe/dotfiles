@@ -5,7 +5,7 @@
 }:
 
 let
-  hasSecrets = config.secrets.available ? configarr-secrets;
+  hasSecrets = config.sops.templates ? configarr-secrets;
 in
 {
   options.arrstack.configarr = lib.mkEnableOption "configarr (TRaSH Guide sync)" // {
@@ -38,7 +38,9 @@ in
       }
 
       (lib.mkIf hasSecrets {
-        sops.secrets.configarr-secrets.mode = "0444";
+        sops.secrets.configarr-secrets = lib.mkIf (config.secrets.available ? configarr-secrets) {
+          mode = "0444";
+        };
 
         systemd.services.configarr = {
           description = "configarr: sync TRaSH Guide configurations to Sonarr/Radarr";
@@ -59,7 +61,7 @@ in
               + " -e CONFIG_LOCATION=/app/config.yml"
               + " -e SECRETS_LOCATION=/app/secrets.yml"
               + " -v ${./configarr.yml}:/app/config.yml:ro"
-              + " -v ${config.sops.secrets.configarr-secrets.path}:/app/secrets.yml:ro"
+              + " -v ${config.sops.templates.configarr-secrets.path}:/app/secrets.yml:ro"
               + " -v /var/lib/arrstack/configarr/repos:/app/repos"
               + " ghcr.io/raydak-labs/configarr:latest";
           };

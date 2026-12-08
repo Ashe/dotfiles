@@ -7,7 +7,7 @@
 let
   cfg = config.kavita;
   dataDir = config.services.kavita.dataDir;
-  hasTokenKey = config.secrets.available ? kavita-token-key;
+  hasTokenKey = config.secrets.available ? kavita-token-signing-key;
 in
 {
   options.kavita = {
@@ -52,14 +52,14 @@ in
     assertions = [
       {
         assertion = hasTokenKey;
-        message = "kavita: requires kavita-token-key.sops, which signs Kavita's login tokens";
+        message = "kavita: the host's secrets file needs kavita-token-signing-key, which signs Kavita's login tokens";
       }
     ];
 
     services.kavita = {
       enable = true;
       # Fills the default "@token_key@" placeholder in appsettings.json at startup
-      credentials.token_key = config.sops.secrets.kavita-token-key.path;
+      credentials.token_key = config.sops.secrets.kavita-token-signing-key.path;
       settings = {
         Port = cfg.port;
         IpAddresses = "127.0.0.1";

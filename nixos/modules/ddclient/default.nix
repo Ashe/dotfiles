@@ -50,10 +50,22 @@ in
 
   config =
     let
-      # Resolve effective values and filter to providers that are enabled and have a credential file
-      # Credential file: ddclient-<name>.sops, containing ddclient config syntax credentials e.g.:
+      # Credentials: each provider's keys in the host's secrets, rendered in ddclient config syntax e.g.:
       #   apikey=pk1_...
       #   secretapikey=sk1_...
+      credentials = {
+        porkbun = {
+          keys = [
+            "porkbun-api-key"
+            "porkbun-secret-api-key"
+          ];
+          lines = [
+            "apikey=${config.sops.placeholder.porkbun-api-key}"
+            "secretapikey=${config.sops.placeholder.porkbun-secret-api-key}"
+          ];
+        };
+      };
+      # Resolve effective values and filter to providers that are enabled and have credentials
       active =
         lib.mapAttrs
           (
@@ -69,31 +81,28 @@ in
             }
           )
           (
-            lib.filterAttrs (name: svc: svc.enable && config.secrets.available ? "ddclient-${name}") (
-              removeAttrs config.ddclient [ "checkPort" ]
-            )
+            lib.filterAttrs (
+              name: svc:
+              svc.enable
+              && credentials ? ${name}
+              && lib.all (k: config.secrets.available ? ${k}) credentials.${name}.keys
+            ) (removeAttrs config.ddclient [ "checkPort" ])
           );
 
     in
     lib.mkIf (active != { }) {
 
       # Mode 0444 so the DynamicUser service process can read each provider's credential file
-      sops.templates.ddclient-porkbun =
-        lib.mkIf
-          (lib.all (k: config.secrets.available ? ${k}) [
-            "porkbun-api-key"
-            "porkbun-secret-api-key"
-          ])
-          {
-            mode = "0444";
-            content = lib.concatMapStrings (line: line + "\n") [
-              "apikey=${config.sops.placeholder.porkbun-api-key}"
-              "secretapikey=${config.sops.placeholder.porkbun-secret-api-key}"
-            ];
-          };
-      sops.secrets = lib.mapAttrs' (
-        name: _: lib.nameValuePair "ddclient-${name}" { mode = "0444"; }
+      sops.templates = lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "ddclient-${name}" {
+          mode = "0444";
+          content = lib.concatMapStrings (line: line + "\n") credentials.${name}.lines;
+        }
       ) active;
+      sops.secrets = lib.mapAttrs' (name: _: lib.nameValuePair "ddclient-${name}" { mode = "0444"; }) (
+        lib.filterAttrs (name: _: config.secrets.available ? "ddclient-${name}") active
+      );
 
       # Build the ddclient config at runtime by prepending each provider's credential file
       # to its nix-generated config block, then run ddclient once against the result
@@ -115,7 +124,7 @@ in
             ''
             + lib.concatStringsSep "\n" (
               lib.mapAttrsToList (name: svc: ''
-                cat ${config.sops.secrets."ddclient-${name}".path} >> "$CONF"
+                cat ${config.sops.templates."ddclient-${name}".path} >> "$CONF"
                 printf '\nprotocol=${svc.protocol}\nroot-domain=${svc.domain}\n${
                   lib.concatStringsSep "," (map (sub: "${sub}.${svc.domain}") svc.subdomains)
                 }\n\n' >> "$CONF"

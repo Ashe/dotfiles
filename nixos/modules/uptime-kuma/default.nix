@@ -120,7 +120,7 @@ in
       config.secrets.available ? uptime-kuma-credentials
     ) { mode = "0444"; };
 
-    systemd.services.autokuma = lib.mkIf (config.secrets.available ? uptime-kuma-credentials) {
+    systemd.services.autokuma = lib.mkIf (config.sops.templates ? uptime-kuma-credentials) {
       description = "AutoKuma — declarative Uptime Kuma monitor sync";
       after = [ "uptime-kuma.service" ];
       requires = [ "uptime-kuma.service" ];
@@ -136,7 +136,7 @@ in
       serviceConfig = {
         Type = "simple";
         ExecStart = "${pkgs.autokuma}/bin/autokuma";
-        EnvironmentFile = config.sops.secrets.uptime-kuma-credentials.path;
+        EnvironmentFile = config.sops.templates.uptime-kuma-credentials.path;
         DynamicUser = true;
         StateDirectory = "autokuma";
         Restart = "on-failure";
