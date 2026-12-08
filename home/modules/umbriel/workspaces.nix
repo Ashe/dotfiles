@@ -108,7 +108,8 @@ let
   workspaceRules = map (
     workspace:
     {
-      inherit (workspace) name output;
+      inherit (workspace) name;
+      home_output = workspace.output;
     }
     // lib.optionalAttrs (workspace.layout != null) { layout.mode = workspace.layout; }
   ) workspaces;
