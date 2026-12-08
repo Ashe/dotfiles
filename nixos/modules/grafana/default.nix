@@ -152,6 +152,10 @@
     };
 
     # Ensure grafana secrets are accessible
+    sops.secrets.grafana-secret-key = lib.mkIf (config.secrets.available ? grafana-secret-key) {
+      owner = "grafana";
+      mode = "0400";
+    };
     sops.secrets.grafana-key = lib.mkIf (config.secrets.available ? grafana-key) {
       owner = "grafana";
       mode = "0400";

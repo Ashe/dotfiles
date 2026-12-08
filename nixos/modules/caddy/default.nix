@@ -89,7 +89,12 @@ in
   config = lib.mkIf config.caddy.enable {
 
     # Caddy reads the root CA key itself
-    sops.secrets = lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; };
+    sops.secrets = lib.mkMerge [
+      (lib.mkIf hasCaKey { caddy-ca-key.owner = config.services.caddy.user; })
+      (lib.mkIf (config.secrets.available ? caddy-ca-private-key) {
+        caddy-ca-private-key.owner = config.services.caddy.user;
+      })
+    ];
 
     # Enable caddy, a reverse proxy that allows access to services via subdomains
     services.caddy =

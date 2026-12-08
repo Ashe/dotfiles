@@ -21,6 +21,22 @@ in
         ];
       }
 
+      {
+        sops.templates.configarr-secrets =
+          lib.mkIf
+            (lib.all (k: config.secrets.available ? ${k}) [
+              "radarr-api-key"
+              "sonarr-api-key"
+            ])
+            {
+              mode = "0444";
+              content = lib.concatMapStrings (line: line + "\n") [
+                "SONARR_API_KEY: ${config.sops.placeholder.sonarr-api-key}"
+                "RADARR_API_KEY: ${config.sops.placeholder.radarr-api-key}"
+              ];
+            };
+      }
+
       (lib.mkIf hasSecrets {
         sops.secrets.configarr-secrets.mode = "0444";
 

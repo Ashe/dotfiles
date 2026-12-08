@@ -231,6 +231,32 @@
     ];
 
     # Ensure config secret is accessible
+    sops.templates.wireguard-conf =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "wireguard-address"
+          "wireguard-comment-1"
+          "wireguard-dns"
+          "wireguard-peer-allowed-ips"
+          "wireguard-peer-endpoint"
+          "wireguard-peer-public-key"
+          "wireguard-private-key"
+        ])
+        {
+          mode = "0400";
+          content = lib.concatMapStrings (line: line + "\n") [
+            "[Interface]"
+            config.sops.placeholder.wireguard-comment-1
+            "PrivateKey = ${config.sops.placeholder.wireguard-private-key}"
+            "Address = ${config.sops.placeholder.wireguard-address}"
+            "DNS = ${config.sops.placeholder.wireguard-dns}"
+            ""
+            "[Peer]"
+            "PublicKey = ${config.sops.placeholder.wireguard-peer-public-key}"
+            "AllowedIPs = ${config.sops.placeholder.wireguard-peer-allowed-ips}"
+            "Endpoint = ${config.sops.placeholder.wireguard-peer-endpoint}"
+          ];
+        };
     sops.secrets.wireguard-conf = lib.mkIf (config.secrets.available ? wireguard-conf) {
       mode = "0400";
     };

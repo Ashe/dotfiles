@@ -117,8 +117,19 @@ in
       "d ${cfg.downloadsPath} 0755 ${user} ${config.services.suwayomi-server.group} -"
     ];
 
-    # The upstream module sets no sandboxing. Extensions are third-party code fetched at
-    # runtime, so lock the service down to its state directory, downloads and the network.
+    sops.templates.suwayomi-secrets =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "suwayomi-password"
+          "suwayomi-username"
+        ])
+        {
+          content = lib.concatMapStrings (line: line + "\n") [
+            "SUWAYOMI_USERNAME=${config.sops.placeholder.suwayomi-username}"
+            "SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
+          ];
+        };
+
     systemd.services.suwayomi-server.serviceConfig = {
       EnvironmentFile = lib.mkIf hasSecrets config.sops.secrets.suwayomi-secrets.path;
 
@@ -168,6 +179,9 @@ in
 
       # MemoryDenyWriteExecute is left off as the JVM's JIT needs writable executable memory
     };
+
+    # The upstream module sets no sandboxing. Extensions are third-party code fetched at
+    # runtime, so lock the service down to its state directory, downloads and the network.
 
     # CrowdSec — parse Suwayomi's systemd journal for threats
     crowdsec.acquisitions.suwayomi = {

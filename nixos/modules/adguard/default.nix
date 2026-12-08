@@ -76,6 +76,10 @@
       };
     };
 
+    sops.secrets.adguard-password-hash = lib.mkIf (config.secrets.available ? adguard-password-hash) {
+      mode = "0444";
+    };
+
     # Patch AdGuard's mutable config with the admin password before it starts.
     # Only writes users if they aren't already present, avoiding clobbering
     # any changes AdGuard has written back to its own config file.

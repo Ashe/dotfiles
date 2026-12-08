@@ -113,6 +113,21 @@
     ];
 
     # Ensure credentials are accessible
+    sops.templates.forgejo-credentials =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "forgejo-admin-email"
+          "forgejo-admin-password"
+          "forgejo-admin-username"
+        ])
+        {
+          mode = "0444";
+          content = lib.concatMapStrings (line: line + "\n") [
+            "EMAIL=${config.sops.placeholder.forgejo-admin-email}"
+            "USER=${config.sops.placeholder.forgejo-admin-username}"
+            "PASSWORD=${config.sops.placeholder.forgejo-admin-password}"
+          ];
+        };
     sops.secrets.forgejo-credentials = lib.mkIf (config.secrets.available ? forgejo-credentials) {
       mode = "0444";
     };

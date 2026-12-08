@@ -103,8 +103,19 @@ in
       };
     };
 
-    # AutoKuma syncs declarative monitors into uptime-kuma via its socket API.
-    # Enabled only once the credentials secret exists — create it first, then redeploy.
+    sops.templates.uptime-kuma-credentials =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "uptime-kuma-password"
+          "uptime-kuma-username"
+        ])
+        {
+          mode = "0444";
+          content = lib.concatMapStrings (line: line + "\n") [
+            "AUTOKUMA__KUMA__USERNAME=${config.sops.placeholder.uptime-kuma-username}"
+            "AUTOKUMA__KUMA__PASSWORD=${config.sops.placeholder.uptime-kuma-password}"
+          ];
+        };
     sops.secrets.uptime-kuma-credentials = lib.mkIf (
       config.secrets.available ? uptime-kuma-credentials
     ) { mode = "0444"; };
@@ -133,6 +144,9 @@ in
         LogRateLimitIntervalSec = 0;
       };
     };
+
+    # AutoKuma syncs declarative monitors into uptime-kuma via its socket API.
+    # Enabled only once the credentials secret exists — create it first, then redeploy.
 
     # Expose uptime-kuma via caddy
     caddy.services.${config.uptime-kuma.subdomain}.port = config.uptime-kuma.port;

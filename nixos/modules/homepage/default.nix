@@ -209,6 +209,79 @@
     };
 
     # Allow access to secrets
+    sops.templates.homepage-secrets =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "adguard-password"
+          "adguard-username"
+          "freshrss-api-password"
+          "freshrss-username"
+          "grafana-password"
+          "grafana-username"
+          "homepage-comment-1"
+          "homepage-comment-10"
+          "homepage-comment-11"
+          "homepage-comment-2"
+          "homepage-comment-3"
+          "homepage-comment-4"
+          "homepage-comment-5"
+          "homepage-comment-6"
+          "homepage-comment-7"
+          "homepage-comment-8"
+          "homepage-comment-9"
+          "jellyfin-api-key"
+          "kavita-api-key"
+          "mealie-api-key"
+          "prowlarr-api-key"
+          "qbittorrent-password"
+          "qbittorrent-username"
+          "radarr-api-key"
+          "sonarr-api-key"
+          "suwayomi-password"
+          "suwayomi-username"
+        ])
+        {
+          mode = "0444";
+          content = lib.concatMapStrings (line: line + "\n") [
+            config.sops.placeholder.homepage-comment-1
+            "HOMEPAGE_VAR_ADGUARD_USER=${config.sops.placeholder.adguard-username}"
+            "HOMEPAGE_VAR_ADGUARD_PASS=${config.sops.placeholder.adguard-password}"
+            ""
+            config.sops.placeholder.homepage-comment-2
+            "HOMEPAGE_VAR_SONARR_KEY=${config.sops.placeholder.sonarr-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-3
+            "HOMEPAGE_VAR_RADARR_KEY=${config.sops.placeholder.radarr-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-4
+            "HOMEPAGE_VAR_PROWLARR_KEY=${config.sops.placeholder.prowlarr-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-5
+            "HOMEPAGE_VAR_QBITTORRENT_USER=${config.sops.placeholder.qbittorrent-username}"
+            "HOMEPAGE_VAR_QBITTORRENT_PASS=${config.sops.placeholder.qbittorrent-password}"
+            ""
+            config.sops.placeholder.homepage-comment-6
+            "HOMEPAGE_VAR_JELLYFIN_KEY=${config.sops.placeholder.jellyfin-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-7
+            "HOMEPAGE_VAR_KAVITA_KEY=${config.sops.placeholder.kavita-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-8
+            "HOMEPAGE_VAR_FRESHRSS_USER=${config.sops.placeholder.freshrss-username}"
+            "HOMEPAGE_VAR_FRESHRSS_API_PASS=${config.sops.placeholder.freshrss-api-password}"
+            ""
+            config.sops.placeholder.homepage-comment-9
+            "HOMEPAGE_VAR_GRAFANA_USER=${config.sops.placeholder.grafana-username}"
+            "HOMEPAGE_VAR_GRAFANA_PASSWORD=${config.sops.placeholder.grafana-password}"
+            ""
+            config.sops.placeholder.homepage-comment-10
+            "HOMEPAGE_VAR_MEALIE_API_KEY=${config.sops.placeholder.mealie-api-key}"
+            ""
+            config.sops.placeholder.homepage-comment-11
+            "HOMEPAGE_VAR_SUWAYOMI_USERNAME=${config.sops.placeholder.suwayomi-username}"
+            "HOMEPAGE_VAR_SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
+          ];
+        };
     sops.secrets = lib.mkIf (config.secrets.available ? homepage-secrets) {
       homepage-secrets.mode = "0444";
       homepage-secrets.restartUnits = [ "homepage-dashboard.service" ];

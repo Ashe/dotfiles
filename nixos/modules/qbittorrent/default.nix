@@ -59,6 +59,20 @@
     ];
 
     # Register the secret for qbittorrent credentials
+    sops.templates.qbittorrent-credentials =
+      lib.mkIf
+        (lib.all (k: config.secrets.available ? ${k}) [
+          "qbittorrent-password"
+          "qbittorrent-username"
+        ])
+        {
+          owner = "qbittorrent";
+          mode = "0400";
+          content = lib.concatMapStrings (line: line + "\n") [
+            config.sops.placeholder.qbittorrent-username
+            config.sops.placeholder.qbittorrent-password
+          ];
+        };
     sops.secrets = lib.mkIf (config.secrets.available ? qbittorrent-credentials) {
       qbittorrent-credentials = {
         mode = "0400";

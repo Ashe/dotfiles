@@ -1,9 +1,14 @@
-# Recipients for each host's secrets/<host>/<name>.sops files
+# Recipients for each host's secrets/<host>.yaml and any secrets/<host>/<name>.sops files
 # A host's key is `ssh-to-age < secrets/<host>/key.pub`, and admin is the age key on tomoe
 keys:
   - &admin age1k2hkpegy0gn9034r6d86z6kntczu2wpqq6g5rtsmleen4mhlcqeqc8wyn4
   - &lab age1mg9ndvvvzk7eu5qaa2274r2mv7rrp9vahvy249rn202jqaht99hqyl9quq
 creation_rules:
+  - path_regex: ^secrets/lab\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *lab
   - path_regex: ^secrets/lab/[^/]+\.sops$
     key_groups:
       - age:

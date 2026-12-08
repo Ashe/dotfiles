@@ -63,6 +63,13 @@
       };
 
       # Ensure credentials are accessible
+      sops.secrets.freshrss-admin-password =
+        lib.mkIf (config.secrets.available ? freshrss-admin-password)
+          {
+            mode = "0444";
+            owner = "freshrss";
+            group = "freshrss";
+          };
       sops.secrets.freshrss-secrets = lib.mkIf credentialsPresent {
         mode = "0444";
         owner = "freshrss";
