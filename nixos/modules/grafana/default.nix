@@ -332,10 +332,38 @@
         ${config.grafana.alloy.subdomain}.port = config.grafana.alloy.port;
       })
 
+      # VictoriaMetrics' write, delete and snapshot APIs have no auth, so its vhost below only proxies reads
       (lib.mkIf config.grafana.victoriametrics.enable {
-        ${config.grafana.victoriametrics.subdomain}.port = config.grafana.victoriametrics.port;
+        ${config.grafana.victoriametrics.subdomain} = {
+          port = config.grafana.victoriametrics.port;
+          createReverseProxy = false;
+        };
       })
     ];
+
+    # Proxy vmui, the query API and health checks to VictoriaMetrics
+    services.caddy.virtualHosts =
+      let
+        readPaths = lib.splitString " " "/vmui /vmui/* /api/v1/query* /api/v1/label* /api/v1/series* /api/v1/export* /api/v1/status/* /api/v1/metadata /expand-with-exprs /prettify-query /metric-relabel-debug";
+      in
+      lib.mkIf (config.caddy.enable && config.grafana.victoriametrics.enable) {
+        "${config.grafana.victoriametrics.subdomain}.${config.server.domain}".extraConfig = ''
+          @read {
+            # Caddy matches paths after cleaning them but VictoriaMetrics routes on the uncleaned path, where dot segments could reach a write handler
+            not vars_regexp {http.request.uri.path} (^|/)\.\.?(/|$)
+            path / /favicon.ico /health
+            path ${lib.concatStringsSep " " readPaths}
+            # vmui sends its API calls under /prometheus, which VictoriaMetrics strips
+            path ${lib.concatMapStringsSep " " (p: "/prometheus${p}") readPaths}
+          }
+          handle @read {
+            reverse_proxy http://127.0.0.1:${toString config.grafana.victoriametrics.port}
+          }
+          handle {
+            respond "Forbidden" 403
+          }
+        '';
+      };
 
     # Monitor grafana stack with uptime-kuma
     uptime-kuma.monitors = lib.mkMerge (
