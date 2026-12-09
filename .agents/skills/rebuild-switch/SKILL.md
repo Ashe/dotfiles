@@ -29,7 +29,7 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 ## This machine
 
 1. In `$REPO`, run `jj st`, then `jj git fetch --remote origin` so a push the user already made counts. If the fetch fails (a broken network is a common reason to switch), say so and go on with what jj last saw. If `@` has changes, or `@-` isn't on origin's `main` (`jj log -r '@- & ::main@origin'` is empty), say what would be switched and ask before going on.
-2. Build first, with no sudo, waiting for any other build: `tmp=$(mktemp -d)`, then `flock "${XDG_RUNTIME_DIR:-/tmp}/dotfiles-build.lock" nh os build "$REPO" -H <host> --out-link "$tmp/result"`, and `rm -rf "$tmp"` once switched. Without `--out-link`, nh leaves a `result` link in the current directory. It can be long, so run it in the background if your harness kills long commands. Show the package diff it prints.
+2. Build first, with no sudo, waiting for any other build: `tmp=$(mktemp -d)`, then `flock "${XDG_RUNTIME_DIR:-/tmp}/dotfiles-build.lock" nh os build "$REPO" -H <host> --out-link "$tmp/result"`, and `rm -rf "$tmp"` once both switches are done, or before running fix or stopping after a failure. Without `--out-link`, nh leaves a `result` link in the current directory. It can be long, so run it in the background if your harness kills long commands. Show the package diff it prints. Then build the home config the same way, `flock "${XDG_RUNTIME_DIR:-/tmp}/dotfiles-build.lock" nh home build "$REPO" -c <user@host> --out-link "$tmp/home"`, so a broken home config stops things before the system switches.
 3. Switch the system: `$LIB/switch.sh -C "$REPO" os -H <host> --password-file <file>`. In-terminal fallback: `nh os switch <REPO> -H <host>`.
 4. Switch the home config: `$LIB/switch.sh -C "$REPO" home -c <user@host>` (no sudo).
 
@@ -48,7 +48,7 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 
 ## When something fails
 
-Keep the target, the failing command, the change id and the last 60 or so log lines. Take a short read-only look: did it fail at eval, build or activation? For activation, check `systemctl --failed` and `journalctl -u <unit> -n 50` (over ssh for lab). Explain what you found, then ask with buttons whether to run fix: if yes, read `.agents/skills/fix/SKILL.md` and follow it with that context. Don't retry a failed switch blindly.
+Keep the target, the failing command, the change id and the last 60 or so log lines. Take a short read-only look: did it fail at eval, build or activation? For activation, check `systemctl --failed` and `journalctl -u <unit> -n 50` (over ssh for lab). Explain what you found, then ask with buttons whether to run fix: if yes, read `.agents/skills/fix/SKILL.md` and follow it with that context. Don't retry a failed switch blindly. If fix made no change, stop and report. Once it hands back a fix, go back to step 1 of This machine with the fixed change, which asks before switching a change that isn't on origin's `main`. For lab, the fix has to reach origin's `main` first, so go back to lab step 1, which asks before pushing.
 
 ## Report
 
