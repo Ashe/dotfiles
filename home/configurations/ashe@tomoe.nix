@@ -143,7 +143,7 @@
 
     workspaces = [
       {
-        name = "Main";
+        name = "General";
         layout = "scrolling";
         programs = [
           {
@@ -154,7 +154,7 @@
         ];
       }
       {
-        name = "Chat";
+        name = "Social";
         layout = "scrolling";
         programs = [
           {
@@ -179,7 +179,7 @@
         ];
       }
       {
-        name = "Streams";
+        name = "Media";
         layout = "master";
       }
     ];
