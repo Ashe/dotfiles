@@ -37,6 +37,8 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 2. `$LIB/lab.sh sync <commit id>`. It stops without changing anything if lab's `@` has uncommitted work. Report that to the user and leave it.
 3. `$LIB/lab.sh build`: builds on lab with no sudo. It can be long, so run it in the background and poll. If a caller handed over unsettled lab risks, show them with the build result and ask whether to switch now or later. Later leaves lab built but not switched.
 4. `$LIB/lab.sh switch --password-file <file>`. The switch runs detached on lab and this follows its log, so a dropped connection doesn't stop it: if it drops, read the log with `$LIB/lab.sh log <path>`. In-terminal fallback: `ssh -F /dev/null -t ashe@lab 'cd ~/.dotfiles && nh os switch . -H lab'`.
+5. **Health:** once the switch has finished, whatever its exit code, run `$LIB/lab.sh health --baseline <path>` with the path from the `dotfiles-switch-baseline` line of the switch output. If the connection dropped, wait until `$LIB/lab.sh log <path>` shows a `dotfiles-switch-exit:` line and take the baseline from there. After the in-terminal fallback, run health with no `--baseline`, which compares with the previous generation. Then run `$LIB/lab.sh tls -C "$REPO"`. Neither needs a password. Health lists failed units, oneshots whose unit file changed but that haven't run since the switch (switch-to-configuration doesn't re-run them, so timer-driven ones stay on the old config until the timer fires), and auth errors in the journal. tls checks every `*.lab` site that origin's `main` defines against lab's CA, from this machine.
+6. **Stale oneshots:** if health lists any, say which look like real config changes (a rebuilt path that isn't a package, such as a config file or the unit's own script) and which look like package churn. Ask whether to start the ones that matter, one option per unit, at most four, never one "start all", and let the user name others. Starting them needs sudo on lab.
 
 ## When something fails
 
@@ -44,4 +46,4 @@ Keep the target, the failing command, the change id and the last 60 or so log li
 
 ## Report
 
-Say what switched on which machine, the new generation (`nh os info` or the switch output), any failed units, and anything that still needs the user, such as a reboot for a new kernel.
+Say what switched on which machine, the new generation (`nh os info` or the switch output), any failed units, lab's health and tls results and what was done about them, and anything that still needs the user, such as a reboot for a new kernel.

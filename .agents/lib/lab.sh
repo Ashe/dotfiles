@@ -6,7 +6,7 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-usage="usage: lab.sh probe | sync <commit> | build | switch --password-file <file> | log <path>"
+usage="usage: lab.sh probe | sync <commit> | build | switch --password-file <file> | log <path> | health [--since <epoch>] [--baseline <path>] | tls [-C repo]"
 host=${DOTFILES_LAB:-ashe@lab}
 
 # This machine's ssh config includes a proxy file that agent shells can't read, so skip it
@@ -15,7 +15,10 @@ lab() {
 }
 
 remote() {
-  lab "bash -c $(printf '%q' "$1") lab-remote $(printf '%q ' "${@:2}")"
+  local quoted=""
+  # printf with no arguments would still pass one empty argument
+  [[ $# -gt 1 ]] && quoted=$(printf '%q ' "${@:2}")
+  lab "bash -c $(printf '%q' "$1") lab-remote $quoted"
 }
 
 cmd=${1:-}
@@ -75,6 +78,8 @@ case $cmd in
       trap - ERR
       setsid nohup bash -c "
         cd ~/.dotfiles
+        # Health compares the new system with this one to tell which units the switch changed
+        echo \"dotfiles-switch-baseline: \$(readlink -f /run/current-system)\"
         NH_SUDO_ASKPASS=\"$dir/askpass\" DOTFILES_SUDO_FILE=\"$dir/pw\" nh os switch . -H lab
         code=\$?
         rm -rf \"$dir\"
@@ -82,6 +87,39 @@ case $cmd in
       " >"$log" 2>&1 </dev/null &
       tail --pid=$! -n +1 -f "$log"
     ' <"$password_file" | tee /dev/stderr | grep "^dotfiles-switch-exit: 0$" >/dev/null
+    ;;
+
+  health)
+    # Sent as an argument rather than on stdin, so nothing it runs can swallow the rest of the script
+    remote "$(<"$lib_dir/lab-health.sh")" "$@"
+    ;;
+
+  tls)
+    dir=$PWD
+    [[ ${1:-} == -C ]] && dir=${2:?}
+    use_repo "$dir"
+    # Lab runs origin's main, so check the sites that commit defines rather than the working copy's
+    rev=$(jj -R "$repo" log --ignore-working-copy --no-graph -r main@origin -T commit_id) || die "no main@origin in $repo"
+    lab_config="git+file://$(jj -R "$repo" git root)?rev=$rev&allRefs=1#nixosConfigurations.lab.config"
+    domain=$(nix_eval "" --raw "$lab_config.server.domain")
+    ca=$(nix_eval "" --raw "$lab_config.caddy.caCertificate" --apply 'p: if p == null then "" else toString p')
+    [[ -n $ca ]] || die "lab has no caddy.caCertificate, so there's no CA to check against"
+    hosts=$(nix_eval "" --raw "$lab_config.services.caddy.virtualHosts" --apply 'v: builtins.concatStringsSep "\n" (builtins.attrNames v)')
+    failures=0
+    # Public names would test DNS and the router from here rather than lab
+    while read -r vhost; do
+      [[ $vhost == *."$domain" ]] || continue
+      code=$(curl -s -o /dev/null -w '%{http_code}' --cacert "$ca" --max-time 15 "https://$vhost/") && rc=0 || rc=$?
+      case $rc in
+        0) [[ $code -lt 500 ]] && result="ok $code" || result="5xx $code" ;;
+        6) result="dns: curl exit 6" ;;
+        35 | 51 | 53 | 54 | 58 | 59 | 60 | 66 | 77 | 80 | 82 | 83 | 90 | 91) result="tls: curl exit $rc" ;;
+        *) result="error: curl exit $rc" ;;
+      esac
+      [[ $result == ok* ]] || failures=$((failures + 1))
+      printf '%-28s %s\n' "$vhost" "$result"
+    done < <(sort <<<"$hosts")
+    [[ $failures -eq 0 ]]
     ;;
 
   log)
