@@ -7,6 +7,7 @@ Test a change by evaluating every configuration it reaches and building every x8
 - Every configuration imports every module of its kind, so a module change means evaluating all NixOS or all home configurations and building the ones that enable it.
 - A host file reaches only that host. A `lib` change reaches everything.
 - No configuration uses `packages`, so a package change is tested by building it directly.
+- `.agents/lib` reaches no configuration but still needs testing. Lint changed scripts with `nix run --inputs-from . nixpkgs#shellcheck -- -x <scripts>` from `.agents/lib`, so `source common.sh` resolves. Its `.nix` files are only loaded by the scripts, so test one by running a script that loads it, and format it like any Nix file. Then run what you changed, except that commands that switch, push, need sudo or change lab (such as `lab.sh sync` and `lab.sh build`) only run when the user asks.
 
 ## Commands
 
