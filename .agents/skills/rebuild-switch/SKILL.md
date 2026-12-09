@@ -28,14 +28,18 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 
 ## This machine
 
-1. In `$REPO`, run `jj st`. If `@` has changes, or `@-` isn't on origin's `main` (`jj log -r '@- & ::main@origin'` is empty), say what would be switched and ask before going on.
+1. In `$REPO`, run `jj st`, then `jj git fetch --remote origin` so a push the user already made counts. If the fetch fails (a broken network is a common reason to switch), say so and go on with what jj last saw. If `@` has changes, or `@-` isn't on origin's `main` (`jj log -r '@- & ::main@origin'` is empty), say what would be switched and ask before going on.
 2. Build first, with no sudo, waiting for any other build: `tmp=$(mktemp -d)`, then `flock "${XDG_RUNTIME_DIR:-/tmp}/dotfiles-build.lock" nh os build "$REPO" -H <host> --out-link "$tmp/result"`, and `rm -rf "$tmp"` once switched. Without `--out-link`, nh leaves a `result` link in the current directory. It can be long, so run it in the background if your harness kills long commands. Show the package diff it prints.
 3. Switch the system: `$LIB/switch.sh -C "$REPO" os -H <host> --password-file <file>`. In-terminal fallback: `nh os switch <REPO> -H <host>`.
 4. Switch the home config: `$LIB/switch.sh -C "$REPO" home -c <user@host>` (no sudo).
 
 ## lab
 
-1. The commit must be on origin's `main`, since lab pulls from there. If `@-` (or the commit handed over) isn't, say so and ask whether to push `main` first: `jj bookmark set main -r <commit>`, then `jj git push --remote origin -b main`.
+1. Lab checks out origin's `main`, so the commit (`$REPO`'s `@-`, or the one a caller handed over) has to be exactly `main@origin`. Run `jj git fetch --remote origin` first, and stop the lab part if it fails. Then check, before offering anything:
+   - If `jj bookmark list main` shows `main` conflicted, or the commit and `main@origin` have moved apart (`jj log -r '<commit> & ::main@origin'` and `jj log -r 'main@origin & ::<commit>'` are both empty), stop and show both sides. Never force.
+   - If the commit is `main@origin`, go on without asking.
+   - If the commit is an ancestor of `main@origin`, because more was pushed on top, say so and ask whether to deploy `main@origin` instead, noting that lab would then run a newer commit than this machine. Use its id from then on, or stop the lab part if the user says no.
+   - Otherwise origin's `main` is behind the commit. If local `main` has unpushed work that isn't in it (`jj log -r 'main@origin..main ~ ::<commit>'` isn't empty), stop and show that. If not, ask whether to push `main` first: `jj bookmark set main -r <commit>`, then `jj git push --remote origin -b main`.
 2. `$LIB/lab.sh sync <commit id>`. It stops without changing anything if lab's `@` has uncommitted work. Report that to the user and leave it.
 3. `$LIB/lab.sh build`: builds on lab with no sudo. It can be long, so run it in the background and poll. If a caller handed over unsettled lab risks, show them with the build result and ask whether to switch now or later. Later leaves lab built but not switched.
 4. `$LIB/lab.sh switch --password-file <file>`. The switch runs detached on lab and this follows its log, so a dropped connection doesn't stop it: if it drops, read the log with `$LIB/lab.sh log <path>`. In-terminal fallback: `ssh -F /dev/null -t ashe@lab 'cd ~/.dotfiles && nh os switch . -H lab'`.
