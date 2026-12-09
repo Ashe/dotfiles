@@ -21,7 +21,8 @@ let
           url = "http://${monitor.host}:${toString monitor.port}${monitor.path}";
         }
         // lib.optionalAttrs (monitor.type == "port") {
-          inherit (monitor) host port;
+          hostname = monitor.host;
+          inherit (monitor) port;
         };
       in
       {
