@@ -6,7 +6,7 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-usage="usage: lab.sh probe | sync <commit> | build | switch --password-file <file> | log <path> | health [--since <epoch>] [--baseline <path>] | tls [-C repo]"
+usage="usage: lab.sh probe | sync <commit> | build | switch --password-file <file> | run --password-file <file> <script> [args] | log <path> | health [--since <epoch>] [--baseline <path>] | tls [-C repo]"
 host=${DOTFILES_LAB:-ashe@lab}
 
 # This machine's ssh config includes a proxy file that agent shells can't read, so skip it
@@ -87,6 +87,22 @@ case $cmd in
       " >"$log" 2>&1 </dev/null &
       tail --pid=$! -n +1 -f "$log"
     ' <"$password_file" | tee /dev/stderr | grep "^dotfiles-switch-exit: 0$" >/dev/null
+    ;;
+
+  run)
+    password_file=""
+    [[ ${1:-} == --password-file ]] && password_file=${2:-}
+    # The harness's secret file must not outlive this command, whatever happens
+    trap '[[ -n $password_file ]] && rm -f -- "$password_file"' EXIT
+    [[ -n $password_file && $# -ge 3 ]] || die "$usage"
+    script=$3
+    shift 3
+    [[ -f $script ]] || die "no such script: $script"
+    quoted=""
+    [[ $# -gt 0 ]] && quoted=$(printf '%q ' "$@")
+    # The script travels as an argument so stdin holds only the password, -k makes sudo always read it, the script gets no stdin, and any failing command fails the batch
+    lab "sudo -k -S -p '' bash -c $(printf '%q' "set -euo pipefail; exec </dev/null
+$(<"$script")") lab-run $quoted" <"$password_file"
     ;;
 
   health)
