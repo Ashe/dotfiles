@@ -29,7 +29,7 @@ writeShellApplication {
       echo "error: run this from the root of the dotfiles repo" >&2
       exit 1
     fi
-    secrets="secrets/$host.yaml"
+    secrets="secrets/$host/secrets.yaml"
     cert="secrets/$host/caddy-ca.crt"
     if [ -e "$cert" ]; then
       echo "error: $cert already exists. Delete it and caddy-ca-private-key in $secrets first to replace the CA" >&2
@@ -76,7 +76,7 @@ writeShellApplication {
 
     echo
     echo "Added caddy-ca-private-key to $secrets and created $cert"
-    echo "$host needs secrets.file = \"\''${inputs.self}/$secrets\" and secrets.directory = \"\''${inputs.self}/secrets/$host\" in its configuration"
+    echo "$host needs secrets.directory = \"\''${inputs.self}/secrets/$host\" in its configuration"
     echo "Run jj st so the flake sees both files, then switch $host to start using the CA"
   '';
 }

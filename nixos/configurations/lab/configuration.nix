@@ -18,7 +18,6 @@
   };
 
   secrets.directory = "${inputs.self}/secrets/lab";
-  secrets.file = "${inputs.self}/secrets/lab.yaml";
 
   ssh.enable = true;
   adguard.enable = true;
