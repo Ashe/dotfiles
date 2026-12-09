@@ -18,5 +18,4 @@ You may be handed a context block from another skill (what ran, the failing comm
    - If no small fix exists (an upstream package is broken for everyone, for instance), stop and explain the options rather than forcing one.
 4. **Check it.** Run the narrow command again, then `$LIB/verify.sh -C <repo>` for the checks, and `$LIB/verify.sh -C <repo> --build <names>` for the outputs that failed and whatever the fix reaches, as `docs/testing.md` says. Use `--only` on the checks for a quick re-check, but run them without `--only` before handing back. Format touched Nix files with `nix run --inputs-from . nixpkgs#nixfmt -- <files>`.
 5. **Review:** the implementation gate from `docs/reviewing.md`. Skip it only when a calling skill says it reviews the whole stack itself.
-6. **Describe** the change as `<area>: Fix <thing>`, with optional past-tense bullets and no trailers, as its own change.
-7. **Hand back** to the caller or the user: what broke, why, what changed, the change id, and what was verified.
+6. **Hand back** to the caller or the user: what broke, why, what changed, the change id, and what was verified.
