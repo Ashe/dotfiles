@@ -1,12 +1,12 @@
 ---
 name: update-and-deploy
-description: All-in-one flow for the dotfiles - preview and apply flake updates, verify and push them, then switch this machine and optionally lab, asking every question up front. Run only when the user explicitly runs or asks for this skill.
+description: All-in-one flow for the dotfiles - preview and apply flake updates, verify and push them, then switch this machine and optionally lab, asking every question up front. Run only when the user runs this skill or asks for it in words.
 disable-model-invocation: true
 ---
 
 # update-and-deploy
 
-Run only when the user ran or asked for this skill. That counts as the user asking for everything it chains together: updating the lock, committing, pushing `main` to `origin` and switching, as `AGENTS.md` allows, within the answers below.
+Run only when the user ran this skill or asked for it in words. If your harness won't invoke it for you, read this file and follow it. Either way that counts as the user asking for everything it chains together: updating the lock, committing, pushing `main` to `origin` and switching, as `AGENTS.md` allows, within the answers below.
 
 This skill delegates to the others by reading their `SKILL.md` files in `.agents/skills/` and following them, handing over a short context block in the conversation: the answers below, the workspace path, change ids and anything already computed.
 

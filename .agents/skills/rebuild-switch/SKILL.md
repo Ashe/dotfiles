@@ -1,18 +1,18 @@
 ---
 name: rebuild-switch
-description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally the home server lab over ssh. Run only when the user explicitly runs or asks for this skill.
+description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally the home server lab over ssh. Run only when the user runs this skill or asks to switch in words.
 disable-model-invocation: true
 ---
 
 # rebuild-switch
 
-Run only when the user ran or asked for this skill, or a skill they ran handed over to it. That counts as the user asking to switch, as `AGENTS.md` allows. Only one switch runs at a time.
+Follow this whenever the user asks to switch, by running this skill or in words, or when a skill they ran hands over to it. That counts as the user asking to switch the machines they named, or this machine when they named none, as `AGENTS.md` allows. If your harness won't invoke this skill for you, read this file and follow it. Only one switch runs at a time.
 
 Scripts live in `.agents/lib/` of the checkout you started in. Call that `$LIB`. The repo to switch from (`$REPO`) is the workspace a caller handed over, or else the current checkout's root. Pass it with `-C`. Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
 
 ## Targets
 
-By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add `lab` only when asked, and only if `$LIB/lab.sh probe` succeeds. No other machine is a target.
+By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add `lab` only when asked, and only if `$LIB/lab.sh probe` succeeds. When the user names only lab, leave this machine out, but still run step 1 of This machine first, since it fetches and asks when `@` has changes that won't be deployed. No other machine is a target.
 
 ## Passwords
 
