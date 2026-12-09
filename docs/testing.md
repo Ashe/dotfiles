@@ -34,3 +34,13 @@ An update touches every configuration, but building all of them mostly rebuilds 
 6. **artemis** can't be built here, so eval and the cache check are as far as it goes. Name darwin-only risks in the report.
 7. **`packages`** (firebot) aren't used by any configuration, so they get eval and the cache check, and are built only when what they're built from changed in a way that looks risky, or when the user asks.
 8. **Report** what was built and why, what was only reasoned about, and any unsettled lab or darwin risks.
+
+## Refactors that should change nothing
+
+When a change is meant to keep behaviour the same (moving options, splitting modules, renaming files), show that it does by comparing before and after, as well as the normal eval and build.
+
+- Values: `.agents/lib/compare.sh --from <rev> [--to <rev>] <attr>...` evaluates each flake attr at both revisions and prints a diff of `path = value` lines, or `same`. `--to` defaults to `@`. Attrs are flake paths such as `nixosConfigurations.lab.config.sops.templates` or `'homeConfigurations."ashe@tomoe".config.programs.git.settings'`. Options that throw when read, such as removed ones, show as `<error>`. Pass `--apply '<nix function>'` to pick out part of a value. Functions show as `<function>`, and whole package sets are too big to compare, so pick values inside them.
+- Whole configurations: `.agents/lib/compare.sh --from <rev> [--to <rev>] --toplevel <config>...` compares each configuration's full derivation closure, hosts and homes alike, and names the derivations that really changed. Run it for every configuration the change reaches.
+- Both replace what changes with every commit (the flake's own store path, rev, narHash and dates). Values compare store paths by name only, since anything built from the flake gets a new hash every commit, so `same` there doesn't cover what a path contains: `--toplevel` does. They exit 1 when something differs and 2 on an error. They warn when `flake.lock` differs between the revisions, since input changes then show too.
+- Never compare values that hold secrets. sops attrs and template content are safe, since they only hold paths and placeholders.
+- Two limits: a file read through a `${self}/...` string shows as `<self>/...`, so changes to its content are hidden (files copied with `./file` show), and `--toplevel` can't see a derivation switch to another same-named derivation that was already in the closure.
