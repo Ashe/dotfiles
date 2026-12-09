@@ -128,10 +128,6 @@
             "PASSWORD=${config.sops.placeholder.forgejo-admin-password}"
           ];
         };
-    sops.secrets.forgejo-credentials = lib.mkIf (config.secrets.available ? forgejo-credentials) {
-      mode = "0444";
-    };
-
     # Create default admin account
     systemd.services.forgejo.preStart = lib.mkIf (config.sops.templates ? forgejo-credentials) (
       lib.mkAfter (

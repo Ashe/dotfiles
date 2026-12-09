@@ -38,10 +38,6 @@ in
       }
 
       (lib.mkIf hasSecrets {
-        sops.secrets.configarr-secrets = lib.mkIf (config.secrets.available ? configarr-secrets) {
-          mode = "0444";
-        };
-
         systemd.services.configarr = {
           description = "configarr: sync TRaSH Guide configurations to Sonarr/Radarr";
           after = [

@@ -73,13 +73,6 @@
             config.sops.placeholder.qbittorrent-password
           ];
         };
-    sops.secrets = lib.mkIf (config.secrets.available ? qbittorrent-credentials) {
-      qbittorrent-credentials = {
-        mode = "0400";
-        owner = "qbittorrent";
-      };
-    };
-
     systemd.services.qbittorrent.serviceConfig = {
 
       # Ensure downloaded files are owned by torrents group and writeable

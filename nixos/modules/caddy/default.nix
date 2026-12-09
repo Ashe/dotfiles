@@ -89,14 +89,7 @@ in
   config = lib.mkIf config.caddy.enable {
 
     # Caddy reads the root CA key itself
-    sops.secrets = lib.mkMerge [
-      (lib.mkIf (config.secrets.available ? caddy-ca-key) {
-        caddy-ca-key.owner = config.services.caddy.user;
-      })
-      (lib.mkIf (config.secrets.available ? caddy-ca-private-key) {
-        caddy-ca-private-key.owner = config.services.caddy.user;
-      })
-    ];
+    sops.secrets = lib.mkIf hasCaKey { caddy-ca-private-key.owner = config.services.caddy.user; };
 
     # Enable caddy, a reverse proxy that allows access to services via subdomains
     services.caddy =
@@ -283,7 +276,7 @@ in
       {
         assertion = hasCaKey == hasCaCert;
         message = ''
-          caddy: the host's secrets have only one of caddy-ca-key.sops and caddy-ca.crt.
+          caddy: the host has only one of caddy-ca-private-key in its secrets file and caddy-ca.crt in its secrets directory.
               Restore the missing one, or delete both and run 'nix run .#caddy-ca -- <host>'.
         '';
       }

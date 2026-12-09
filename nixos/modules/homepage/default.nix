@@ -283,10 +283,6 @@
             "HOMEPAGE_VAR_SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
           ];
         };
-    sops.secrets = lib.mkIf (config.secrets.available ? homepage-secrets) {
-      homepage-secrets.mode = "0444";
-    };
-
     # Pass secrets via systemd EnvironmentFile
     systemd.services.homepage-dashboard = lib.mkIf (config.sops.templates ? homepage-secrets) {
       serviceConfig.EnvironmentFile = config.sops.templates.homepage-secrets.path;

@@ -6,7 +6,7 @@ Guidance for AI agents working on these personal NixOS and home-manager dotfiles
 
 - `flake.nix` exposes `nixosConfigurations` (`tomoe` desktop, `lab` home server), `homeConfigurations` (`ashe@tomoe`, `deck@steamdeck`, and `artemis` on aarch64-darwin), `nixosModules`, `homeModules`, `lib` and `packages`.
 - Modules live in `nixos/modules/<name>/default.nix` and `home/modules/<name>/default.nix`, mostly behind a `<name>.enable` option, and every configuration imports all of them. A new module does nothing until it's registered: `(import ./<name>)` in `home/modules/default.nix`, or `<name> = import ./<name>;` in `nixos/modules/default.nix`. Hosts turn modules on in `nixos/configurations/<host>/configuration.nix` and `home/configurations/<user>@<host>.nix`.
-- Secrets are sops files at `secrets/<host>/<name>.sops`, with recipients in `.sops.yaml`. Never decrypt, print, re-key or create them. Ask the user to add a secret, and check for one with `config.secrets.available ? <name>` rather than referencing a `.sops` file that doesn't exist yet.
+- Secrets are keys in a sops file at `secrets/<host>.yaml`, one value per top-level key, with recipients in `.sops.yaml`. Services read a key through `config.sops.secrets.<key>.path`, or a file built from several keys through `sops.templates`. Never decrypt, print, re-key or edit them. Ask the user to add a secret, and check for one with `config.secrets.available ? <key>` rather than referencing a key that doesn't exist yet.
 
 ## Hard rules
 

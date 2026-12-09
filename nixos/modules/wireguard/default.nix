@@ -257,10 +257,6 @@
             "Endpoint = ${config.sops.placeholder.wireguard-peer-endpoint}"
           ];
         };
-    sops.secrets.wireguard-conf = lib.mkIf (config.secrets.available ? wireguard-conf) {
-      mode = "0400";
-    };
-
     # Monitor wireguard with uptime-kuma
     uptime-kuma.monitors.wireguard = {
       host = config.wireguard.namespaceIP;

@@ -156,10 +156,6 @@
       owner = "grafana";
       mode = "0400";
     };
-    sops.secrets.grafana-key = lib.mkIf (config.secrets.available ? grafana-key) {
-      owner = "grafana";
-      mode = "0400";
-    };
 
     # -------------------------------------------------------------------------
     # Loki

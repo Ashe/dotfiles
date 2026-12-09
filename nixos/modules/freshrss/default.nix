@@ -70,11 +70,6 @@
             owner = "freshrss";
             group = "freshrss";
           };
-      sops.secrets.freshrss-secrets = lib.mkIf (config.secrets.available ? freshrss-secrets) {
-        mode = "0444";
-        owner = "freshrss";
-        group = "freshrss";
-      };
 
       # Generate OPML from the feeds option
       systemd.services.freshrss-seed-feeds = lib.mkIf (config.freshrss.feeds != { }) {

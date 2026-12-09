@@ -60,7 +60,6 @@ in
   config = lib.mkIf (config.tangled.enable != null) {
 
     # Must contain KNOT_MASTER_KEY and KNOT_CONTACT_EMAIL
-    sops.secrets = lib.mkIf (config.secrets.available ? tangled-secrets) { tangled-secrets = { }; };
     sops.templates.tangled-secrets = lib.mkIf hasSecrets {
       content = lib.concatMapStrings (line: line + "\n") [
         "KNOT_MASTER_KEY=${config.sops.placeholder.tangled-knot-master-key}"

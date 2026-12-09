@@ -116,10 +116,6 @@ in
             "AUTOKUMA__KUMA__PASSWORD=${config.sops.placeholder.uptime-kuma-password}"
           ];
         };
-    sops.secrets.uptime-kuma-credentials = lib.mkIf (
-      config.secrets.available ? uptime-kuma-credentials
-    ) { mode = "0444"; };
-
     systemd.services.autokuma = lib.mkIf (config.sops.templates ? uptime-kuma-credentials) {
       description = "AutoKuma — declarative Uptime Kuma monitor sync";
       after = [ "uptime-kuma.service" ];

@@ -100,9 +100,6 @@ in
           content = lib.concatMapStrings (line: line + "\n") credentials.${name}.lines;
         }
       ) active;
-      sops.secrets = lib.mapAttrs' (name: _: lib.nameValuePair "ddclient-${name}" { mode = "0444"; }) (
-        lib.filterAttrs (name: _: config.secrets.available ? "ddclient-${name}") active
-      );
 
       # Build the ddclient config at runtime by prepending each provider's credential file
       # to its nix-generated config block, then run ddclient once against the result
