@@ -30,7 +30,11 @@ writeShellApplication {
       exit 1
     fi
     secrets="secrets/$host/secrets.yaml"
-    cert="secrets/$host/caddy-ca.crt"
+    cert="nixos/configurations/$host/caddy-ca.crt"
+    if [ ! -d "nixos/configurations/$host" ]; then
+      echo "error: nixos/configurations/$host doesn't exist" >&2
+      exit 1
+    fi
     if [ -e "$cert" ]; then
       echo "error: $cert already exists. Delete it and caddy-ca-private-key in $secrets first to replace the CA" >&2
       exit 1
@@ -76,7 +80,7 @@ writeShellApplication {
 
     echo
     echo "Added caddy-ca-private-key to $secrets and created $cert"
-    echo "$host needs secrets.directory = \"\''${inputs.self}/secrets/$host\" in its configuration"
+    echo "$host needs secrets.directory = \"\''${inputs.self}/secrets/$host\" and caddy.caCertificate = ./caddy-ca.crt in its configuration"
     echo "Run jj st so the flake sees both files, then switch $host to start using the CA"
   '';
 }

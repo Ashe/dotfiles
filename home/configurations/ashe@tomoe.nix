@@ -32,7 +32,7 @@
   zed.enable = true;
   zen-browser = {
     enable = true;
-    certificates = [ ../../secrets/lab/caddy-ca.crt ];
+    certificates = [ ../../nixos/configurations/lab/caddy-ca.crt ];
   };
 
   ##################

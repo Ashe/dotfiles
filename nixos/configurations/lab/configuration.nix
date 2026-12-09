@@ -22,7 +22,10 @@
   ssh.enable = true;
   adguard.enable = true;
   arrstack.enable = true;
-  caddy.enable = true;
+  caddy = {
+    enable = true;
+    caCertificate = ./caddy-ca.crt;
+  };
   cockpit.enable = true;
   crowdsec.enable = true;
   ddclient.porkbun.enable = true;

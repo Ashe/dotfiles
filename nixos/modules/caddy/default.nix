@@ -6,14 +6,13 @@
 }:
 
 let
-  # nix run .#caddy-ca -- <host> puts a root CA's key and cert next to the host's other secrets
-  secretsDir = config.secrets.directory;
+  # nix run .#caddy-ca -- <host> adds the root CA's key to the host's secrets and its cert to the host's folder
   hasCaKey = config.secrets.available ? caddy-ca-private-key;
-  hasCaCert = secretsDir != null && builtins.pathExists "${secretsDir}/caddy-ca.crt";
+  hasCaCert = config.caddy.caCertificate != null;
   useCa = hasCaKey && hasCaCert;
 
   # Copy the cert on its own so Caddy's config doesn't change with every commit to the repo
-  caCert = pkgs.writeText "caddy-ca.crt" (builtins.readFile "${secretsDir}/caddy-ca.crt");
+  caCert = pkgs.writeText "caddy-ca.crt" (builtins.readFile config.caddy.caCertificate);
 in
 {
   options.caddy = {
@@ -27,6 +26,11 @@ in
       type = lib.types.port;
       default = config.server.defaultPorts.caddy.https;
       description = "Port for Caddy's HTTPS listener.";
+    };
+    caCertificate = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = "Root CA certificate that signs local sites, whose key is caddy-ca-private-key in the host's secrets. When null, Caddy generates its own root at runtime.";
     };
     adminPort = lib.mkOption {
       type = lib.types.port;
@@ -276,8 +280,8 @@ in
       {
         assertion = hasCaKey == hasCaCert;
         message = ''
-          caddy: the host has only one of caddy-ca-private-key in its secrets file and caddy-ca.crt in its secrets directory.
-              Restore the missing one, or delete both and run 'nix run .#caddy-ca -- <host>'.
+          caddy: the host has only one of caddy-ca-private-key in its secrets and caddy.caCertificate.
+              Restore the missing one, or remove both and run 'nix run .#caddy-ca -- <host>'.
         '';
       }
 
