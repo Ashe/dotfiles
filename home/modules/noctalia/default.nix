@@ -33,8 +33,14 @@
           window_switcher.mru = true;
         };
 
-        # Official Umbriel integration: layout and submap widget, layout picker panel
-        plugins.enabled = [ "noctalia/umbriel-companion" ];
+        plugins.enabled = [
+
+          # Official Umbriel integration: layout and submap widget, layout picker panel
+          "noctalia/umbriel-companion"
+
+          # Browse and apply wallpapers from wallhaven.cc, with its API key kept out of the world-readable store and in the settings window
+          "noctalia/wallhaven"
+        ];
 
         # Setting this replaces the built-in list, so the official and community sources are repeated
         plugins.source =
@@ -87,6 +93,7 @@
             "brightness"
             "battery"
             "control-center"
+            "wallhaven"
             "session"
           ];
         };
@@ -99,6 +106,17 @@
           scroll_cycles_layout = false;
           show_layout_name = true;
           show_workspace_name = true;
+        };
+
+        # Wallpapers from the bar: pick or scroll through them, or right click to browse Wallhaven
+        widget.wallhaven = {
+          type = "noctalia/wallhaven:wallhaven";
+          actions = {
+            left = "panel-toggle wallpaper";
+            right = "panel-toggle noctalia/wallhaven:browser";
+            scroll_up = "wallpaper-previous";
+            scroll_down = "wallpaper-next";
+          };
         };
 
         # Workspace names as plain labels, hiding workspaces with no windows
@@ -114,6 +132,21 @@
 
         control_center.width = 1000;
 
+        # Control centre shortcuts, with Wallhaven in place of notifications
+        control_center.shortcuts =
+          map
+            (type: {
+              inherit type;
+            })
+            [
+              "wifi"
+              "bluetooth"
+              "caffeine"
+              "nightlight"
+              "noctalia/wallhaven:shortcut"
+              "power_profile"
+            ];
+
         # Allow volume above 100%, up to 150%
         audio.enable_overdrive = true;
 
@@ -121,6 +154,9 @@
         wallpaper = {
           transition = [ "zoom" ];
           transition_on_startup = true;
+
+          # Also where Wallhaven saves, as it has no folder of its own set
+          directory = "~/Pictures/Wallpapers";
         };
 
         # Melt into and out of the lock screen

@@ -2,6 +2,7 @@
   inputs,
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -36,6 +37,21 @@
       # Enable the Noctalia shell
       noctalia = {
         enable = true;
+
+        # The Wallhaven plugin needs ImageMagick to finish its previews, so put it on the shell's PATH rather than everyone's
+        package =
+          let
+            noctalia = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          in
+          pkgs.symlinkJoin {
+            name = "${noctalia.name}-wrapped";
+            paths = [ noctalia ];
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            postBuild = ''
+              wrapProgram $out/bin/noctalia --suffix PATH : ${lib.makeBinPath [ pkgs.imagemagick ]}
+            '';
+            inherit (noctalia) meta;
+          };
 
         # Only autostart inside Umbriel so other desktops are unaffected
         systemd = {
