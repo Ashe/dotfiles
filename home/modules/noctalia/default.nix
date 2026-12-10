@@ -36,11 +36,37 @@
         # Official Umbriel integration: layout and submap widget, layout picker panel
         plugins.enabled = [ "noctalia/umbriel-companion" ];
 
+        # Setting this replaces the built-in list, so the official and community sources are repeated
+        plugins.source =
+          map
+            (source: {
+              kind = "git";
+              inherit (source) name location;
+            })
+            [
+              {
+                name = "official";
+                location = "https://github.com/noctalia-dev/official-plugins";
+              }
+              {
+                name = "community";
+                location = "https://github.com/noctalia-dev/community-plugins";
+              }
+              {
+                name = "luvcie-plugins";
+                location = "https://github.com/luvcie/deskwidgets";
+              }
+            ];
+
         # Full-width bar with square corners
         bar.default = {
           radius = 0;
           margin_ends = 0;
           widget_spacing = 9;
+
+          # The umbriel module binds right click and scrolling here too
+          dead_zone.actions.left = "panel-toggle control-center";
+
           start = [
             "launcher"
             "workspaces"
@@ -75,7 +101,30 @@
           show_workspace_name = true;
         };
 
+        # Workspace names as plain labels, hiding workspaces with no windows
+        widget.workspaces = {
+          style = "minimal";
+          focused_color = "on_surface";
+          hide_when_empty = true;
+          max_label_chars = 20;
+        };
+
+        # Weekday and date before the time
+        widget.clock.format = "{:%a %-d %b  %H:%M}";
+
         control_center.width = 1000;
+
+        # Allow volume above 100%, up to 150%
+        audio.enable_overdrive = true;
+
+        # Zoom between wallpapers, animating the first one at startup too
+        wallpaper = {
+          transition = [ "zoom" ];
+          transition_on_startup = true;
+        };
+
+        # Melt into and out of the lock screen
+        lockscreen.transition = [ "melt" ];
       };
     };
   };
