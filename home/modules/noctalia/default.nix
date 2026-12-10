@@ -2,9 +2,23 @@
   inputs,
   config,
   lib,
+  pkgs,
   ...
 }:
 
+let
+  noctalia = lib.getExe config.programs.noctalia.package;
+
+  # Saved in the settings window layer like other runtime toggles, so it survives restarts until toggled back
+  togglePureBlack = pkgs.writeShellScriptBin "toggle-pure-black" ''
+    if [ "$(${noctalia} msg config-get theme.pure_black_dark)" = true ]; then
+      value=false
+    else
+      value=true
+    fi
+    exec ${noctalia} msg config-set theme.pure_black_dark "$value"
+  '';
+in
 {
   imports = [
     inputs.noctalia.homeModules.default
@@ -71,7 +85,12 @@
           widget_spacing = 9;
 
           # The umbriel module binds right click and scrolling here too
-          dead_zone.actions.left = "panel-toggle control-center";
+          dead_zone.actions = {
+            left = "panel-toggle control-center";
+
+            # True black backgrounds in dark mode to spare an OLED screen, like the right-click bar and dock toggle
+            middle = "exec ${lib.getExe togglePureBlack}";
+          };
 
           start = [
             "launcher"
