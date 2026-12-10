@@ -21,6 +21,19 @@ let
   };
 
   focusOrTab = direction: "spawn ${lib.getExe commands.focusOrTab} ${direction}";
+
+  # Noctalia bar gestures, for the empty parts of the bar and the clock that can fill them
+  barActions =
+    let
+      focus = direction: "exec ${lib.getExe commands.focusOrTab} ${direction}";
+    in
+    {
+      right = "exec ${lib.getExe commands.toggleBarAndDock}";
+      scroll_up = focus "left";
+      scroll_down = focus "right";
+      scroll_left = focus "left";
+      scroll_right = focus "right";
+    };
 in
 {
   imports = [
@@ -34,6 +47,12 @@ in
 
     # The keybinds below open the default-* launchers from the defaults module
     defaults.enable = lib.mkDefault true;
+
+    # Scroll through windows and toggle the bar and dock with the mouse, as there's no horizontal scrolling otherwise
+    programs.noctalia.settings = {
+      bar.default.dead_zone.actions = barActions;
+      widget.clock.actions = barActions;
+    };
 
     # Configure ~/.config/umbriel/config.toml
     programs.umbriel = {
@@ -75,7 +94,6 @@ in
           "Mod+Shift+S" = once "spawn default-screenshot";
           "Print" = once "spawn default-screenshot";
           "Mod+Q" = once "cursor-show";
-          "Mod+Shift+D" = once "spawn ${lib.getExe commands.toggleBarAndDock}";
 
           # Application shortcuts
           "Mod+Return" = once "spawn default-terminal";
