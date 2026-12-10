@@ -11,7 +11,7 @@
 
   options.noctalia.enable = lib.mkEnableOption "noctalia";
   options.noctalia.themeing.enable =
-    lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, fonts and icons"
+    lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, fonts and icons"
     // {
       default = true;
     };
@@ -146,6 +146,28 @@
           # Installed without overriding the style, so the platform theme picks Breeze from kdeglobals
           style.package = pkgs.kdePackages.breeze;
         };
+      })
+      (lib.mkIf (config.noctalia.themeing.enable && config.wezterm.enable) {
+
+        # Write WezTerm's palette away from the built-in template's paths, whose leftover undo hook edits wezterm.lua and deletes colors/Noctalia.toml
+        programs.noctalia.settings.theme.templates.user.wezterm-palette = {
+          input_path = "${config.programs.noctalia.package}/share/noctalia/assets/templates/wezterm/wezterm.toml";
+          output_path = "$XDG_CONFIG_HOME/wezterm/noctalia-palette.toml";
+        };
+
+        # Runs after the wezterm module's settings, so it overrides the default scheme only where Noctalia has written a palette
+        programs.wezterm.extraConfig = lib.mkBefore ''
+          local noctalia_palette = wezterm.config_dir .. "/noctalia-palette.toml"
+          local palette_file = io.open(noctalia_palette)
+          if palette_file then
+            palette_file:close()
+            wezterm.add_to_config_reload_watch_list(noctalia_palette)
+
+            -- Not named "Noctalia", as the built-in template's undo hook looks for that line
+            config.color_schemes = { ["Noctalia Shell"] = wezterm.color.load_scheme(noctalia_palette) }
+            config.color_scheme = "Noctalia Shell"
+          end
+        '';
       })
     ]
   );
