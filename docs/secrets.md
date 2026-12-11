@@ -25,4 +25,4 @@ Agents never run `sops`, decrypt, print, re-key or edit a secrets file, and neve
 
 - Eval what the change set up: `owner`, `group`, `mode`, `restartUnits`, `path` and a template's `content`, which only holds placeholders.
 - For a refactor, compare those values before and after with `compare.sh`, as [testing](testing.md#refactors-that-should-change-nothing) describes.
-- After lab switches, rebuild-switch's health step shows services that failed or logged auth errors.
+- After a remote host switches, rebuild-switch's health step shows services that failed or logged auth errors.

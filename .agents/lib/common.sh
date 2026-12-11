@@ -30,7 +30,8 @@ note() {
 # Usage and tool errors exit 2, and calling it inside $(...) would only end the subshell
 die() {
   echo "error: $*" >&2
-  _died="$*"
+  # The result line stays one line even when the message is a long usage text
+  _died=${*%%$'\n'*}
   exit 2
 }
 
@@ -164,4 +165,34 @@ with_build_lock() {
   flock -u "$fd"
   exec {fd}>&-
   return "$rc"
+}
+
+# Sets main to the checkout that holds the git repo, which every workspace of it shares, so this needs a colocated repo
+main_of() {
+  local git
+  git=$(cd "$1" && jj git root 2>/dev/null) || die "can't find the git repo behind $1"
+  [[ $git == */.git ]] || die "$git isn't a colocated .git folder, so there's no main checkout"
+  # shellcheck disable=SC2034 # used by the scripts that source this
+  main=${git%/.git}
+}
+
+# A safety net for credentials in logs read back from other machines, not a guarantee
+redact() {
+  local word='(password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|session[_-]?id|cookie)'
+  local name="[A-Za-z0-9_.-]*${word}[A-Za-z0-9_-]*"
+  # Unit names such as sops-install-secrets start journal lines, so a bare name: value only counts when the name ends in the word
+  local bare="[A-Za-z0-9_.-]*${word}"
+  local q="\"[^\"]*\"|'[^']*'"
+  # Bearer, Basic and token values need a capital or digit, so words such as basic auth stay readable
+  sed -E \
+    -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@[:space:]:"'\'']+:[^/@[:space:]"'\'']+@#\1[redacted]@#g' \
+    -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@[:space:]:"'\'']{17,}@#\1[redacted]@#g' \
+    -e 's#\b([Bb]earer|[Bb]asic|[Tt]oken|BEARER|BASIC|TOKEN)([[:space:]]+)[a-z]*[A-Z0-9._~+/=-][A-Za-z0-9._~+/=-]*#\1\2[redacted]#g' \
+    -e 's#("(authorization|proxy-authorization|cookie|set-cookie|x-api-key)"[[:space:]]*:[[:space:]]*\[?[[:space:]]*")[^"]*#\1[redacted]#Ig' \
+    -e 's#\b((authorization|proxy-authorization|cookie|set-cookie|x-api-key):[[:space:]]*)[^[:space:]"'\''][^"'\'']*$#\1[redacted]#Ig' \
+    -e "s#(\"${name}\"[[:space:]]*:[[:space:]]*)\"[^\"]*\"#\\1\"[redacted]\"#Ig" \
+    -e "s#(\\b${name}[[:space:]]*=[[:space:]]*)(${q})#\\1\"[redacted]\"#Ig" \
+    -e "s#(\\b${name}[[:space:]]*=[[:space:]]*)[^&[:space:]\"',;]+#\\1[redacted]#Ig" \
+    -e "s#(^|[[:space:]{,])(${bare}:[[:space:]]+)(${q})#\\1\\2\"[redacted]\"#Ig" \
+    -e "s#(^|[[:space:]{,])(${bare}:[[:space:]]+)[^[:space:]\"',}]+#\\1\\2[redacted]#Ig"
 }

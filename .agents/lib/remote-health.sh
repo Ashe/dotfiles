@@ -1,21 +1,33 @@
 #!/usr/bin/env bash
-# Runs on lab without root and reports failed units, changed oneshots that haven't run since a switch, and auth errors in the journal
+# Runs on a remote host without root and reports failed units, changed oneshots that haven't run since a switch, and auth errors in the journal
 set -uo pipefail
 
-since=""
 baseline=""
+baseline_from="the --baseline argument"
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --since) since=$2; shift 2 ;;
-    --baseline) baseline=$2; shift 2 ;;
-    *) echo "usage: lab-health.sh [--since <epoch>] [--baseline <system path>]" >&2; exit 2 ;;
+    --baseline) [[ $# -ge 2 ]] || exit 2; baseline=$2; shift 2 ;;
+    *) echo "usage: remote-health.sh [--baseline <system path>]  (exit 0 healthy, 1 problems listed, 2 usage error)" >&2; exit 2 ;;
   esac
 done
 
 current=$(readlink -f /run/current-system)
 # The link changes when a switch activates, so it dates the last switch
-[[ -n $since ]] || since=$(stat -c %Y /run/current-system)
+since=$(stat -c %Y /run/current-system)
 if [[ -z $baseline ]]; then
+  # A switch log whose new system is the running one names the system that switch replaced, skipping later switches that changed nothing
+  while read -r log; do
+    grep -qxF "dotfiles-switch-new: $current" "$log" || continue
+    found_baseline=$(sed -n 's/^dotfiles-switch-baseline: //p' "$log" | head -n 1)
+    if [[ -n $found_baseline && $found_baseline != "$current" ]]; then
+      baseline=$found_baseline
+      baseline_from="the switch logged in $log"
+      break
+    fi
+  done < <(ls -t ~/.cache/dotfiles-agents/switch-*.log ~/.cache/dotfiles-skills/switch-*.log 2>/dev/null)
+fi
+if [[ -z $baseline ]]; then
+  baseline_from="the previous generation"
   # Generations can have gaps or be rolled back, so take the newest one below the current that isn't the current system
   current_gen=""
   gens=$(find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f\n' | sed 's/^system-\([0-9]*\)-link$/\1/' | sort -n)
@@ -32,13 +44,17 @@ if [[ -z $baseline ]]; then
   done < <(sort -rn <<<"$gens")
 fi
 
-echo "## Lab health since $(date -d "@$since" '+%F %T %Z')"
+problems=0
+state=$(systemctl is-system-running 2>&1)
+[[ $state == running ]] || problems=1
+echo "## $(</proc/sys/kernel/hostname) health since $(date -d "@$since" '+%F %T %Z')"
 echo
-echo "system: $(systemctl is-system-running 2>&1)"
+echo "system: $state"
 echo
 echo "### Failed units"
 failed=$(systemctl --failed --no-legend --plain --no-pager)
 echo "${failed:-none}"
+[[ -z $failed ]] || problems=1
 
 echo
 echo "### Changed oneshots that haven't run since then"
@@ -51,7 +67,7 @@ elif [[ ! -d $baseline/$units_dir ]]; then
 elif [[ $baseline == "$current" ]]; then
   echo "skipped: the system didn't change"
 else
-  echo "comparing with $baseline"
+  echo "comparing with $baseline, from $baseline_from"
   # Raw contents, as switch-to-configuration compares them, because a config edit often only changes a store hash
   unit_text() {
     cat "$1" "$1.d"/*.conf 2>/dev/null
@@ -112,6 +128,7 @@ else
         continue
       fi
       found=true
+      problems=1
       timer=""
       for trigger in $triggered; do
         [[ $trigger == *.timer ]] || continue
@@ -160,3 +177,6 @@ if [[ -s $journal_err ]]; then
   cat "$journal_err"
 fi
 rm -f "$journal_err"
+
+# Auth errors are listed but not counted, since a few routine ones follow most switches
+exit "$problems"

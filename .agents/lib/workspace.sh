@@ -8,14 +8,6 @@ result_fd=2
 
 usage="usage: workspace.sh new <topic> [--base <rev>] | workspace.sh remove <path>  (exit 0 done, 1 refused, 2 usage or tool error)"
 
-# The main checkout is the folder holding the shared .git, which needs a colocated repo
-main_of() {
-  local git
-  git=$(cd "$1" && jj git root 2>/dev/null) || die "can't find the git repo behind $1"
-  [[ $git == */.git ]] || die "$git isn't a colocated .git folder, so there's no main checkout to put workspaces next to"
-  main=${git%/.git}
-}
-
 case ${1:-} in
   new)
     shift
