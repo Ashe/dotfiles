@@ -1,6 +1,5 @@
-# Turns one of the flake's output sets into "kind name system" lines
-{ kind }:
-set:
+# Turns the flake's configurations and packages into "kind name system" lines
+flake:
 let
   inherit (builtins)
     attrNames
@@ -8,7 +7,6 @@ let
     concatStringsSep
     tryEval
     ;
-  line = name: system: "${kind} ${name} ${system}";
   # A configuration that fails to evaluate still gets listed, so callers report it instead of skipping it
   systemOf =
     cfg:
@@ -16,10 +14,15 @@ let
       r = tryEval cfg.pkgs.stdenv.hostPlatform.system;
     in
     if r.success then r.value else "unknown";
+  configs = kind: set: map (name: "${kind} ${name} ${systemOf set.${name}}") (attrNames set);
+  packages =
+    set:
+    concatMap (system: map (name: "package ${name} ${system}") (attrNames set.${system})) (
+      attrNames set
+    );
   lines =
-    if kind == "package" then
-      concatMap (system: map (name: line name system) (attrNames set.${system})) (attrNames set)
-    else
-      map (name: line name (systemOf set.${name})) (attrNames set);
+    configs "nixos" (flake.nixosConfigurations or { })
+    ++ configs "home" (flake.homeConfigurations or { })
+    ++ packages (flake.packages or { });
 in
 concatStringsSep "\n" lines + "\n"

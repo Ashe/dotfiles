@@ -1,31 +1,30 @@
 #!/usr/bin/env bash
-# Checks the flake, evaluates every configuration and lists what would build locally, or with --build only evaluates and builds the outputs named
+# Checks the flake, evaluates every configuration and lists what would build locally, or with --build only evaluates and builds the outputs named for this machine's system
 set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-usage="usage: verify.sh [-C repo] [--only name[,name...]] [--build name|local|all[,...]]  (exit 0 all passed, 1 something failed, 2 usage or tool error)"
+usage="usage: verify.sh [-C repo] [--only name[,name...]] [--build name|local|all[,...] [--list]]  (--list prints what --build would build and stops, exit 0 all passed, 1 something failed, 2 usage or tool error)"
 dir=$PWD
 only=""
 build=""
+list=false
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) dir=$2; shift 2 ;;
     --only) only=",$2,"; shift 2 ;;
     --build) build="${build:+$build,}$2"; shift 2 ;;
+    --list) list=true; shift ;;
     *) die "$usage" ;;
   esac
 done
-[[ -n $build ]] && refuse_if_wrapped
+[[ $list == false || -n $build ]] || die "--list needs --build"
+[[ -n $build && $list == false ]] && refuse_if_wrapped
 use_repo "$dir"
-out=$(run_dir verify)
-note "logs: $out"
-# Out-links would keep every build alive as a GC root
-printf -v cleanup 'rm -f -- %q/result-*' "$out"
-on_exit "$cleanup"
 # A flake that doesn't evaluate at all is a failed check, not a broken script
-listing=$("$lib_dir/outputs.sh" -C "$repo") || finish 1 "FAIL the flake's outputs don't evaluate, see the error above"
-local_outputs=$("$lib_dir/outputs.sh" -C "$repo" --local | awk '{print $2}') || finish 1 "FAIL this machine's outputs don't evaluate, see the error above"
+listing=$("$lib_dir/outputs.sh" -C "$repo" --mark-local) || finish 1 "FAIL the flake's outputs don't evaluate, see the error above"
+# Only outputs for this machine's system can build here
+here=$(nix eval --impure --raw --expr builtins.currentSystem) || die "nix can't say what system this machine is"
 failed=()
 report() {
   printf '%-6s %-5s %s\n' "$1" "$2" "$3"
@@ -33,15 +32,21 @@ report() {
 }
 
 mapfile -t outputs <<<"$listing"
-declare -A system_of=() kind_of=()
+declare -A system_of=() kind_of=() is_local=()
 selected=()
 for line in "${outputs[@]}"; do
-  read -r kind name system <<<"$line"
+  read -r kind name system mark <<<"$line"
   system_of[$name]=$system
   kind_of[$name]=$kind
+  [[ $mark == local ]] && is_local[$name]=1
   [[ -z $only || $only == *",$name,"* ]] && selected+=("$name")
 done
 [[ ${#selected[@]} -gt 0 ]] || die "no outputs match --only"
+
+# An output that fails to evaluate has no known system, so keep it and let its eval report the failure
+buildable() {
+  [[ ${system_of[$1]} == "$here" || ${system_of[$1]} == unknown ]]
+}
 
 # Resolve --build into names up front so a typo stops the run before anything slow
 declare -A wanted=()
@@ -51,9 +56,8 @@ if [[ -n $build ]]; then
   for item in "${items[@]}"; do
     case $item in
       "") continue ;;
-      # An output that fails to evaluate has no known system, so keep it and let its eval report the failure
-      all) for name in "${selected[@]}"; do [[ ${system_of[$name]} == x86_64-linux || ${system_of[$name]} == unknown ]] && wanted[$name]=1; done ;;
-      local) for name in "${selected[@]}"; do grep -qxF "$name" <<<"$local_outputs" && wanted[$name]=1; done ;;
+      all) for name in "${selected[@]}"; do buildable "$name" && wanted[$name]=1; done ;;
+      local) for name in "${selected[@]}"; do [[ -n ${is_local[$name]+x} ]] && wanted[$name]=1; done ;;
       *)
         [[ -n ${system_of[$item]+x} ]] || die "unknown output for --build: $item"
         [[ -z $only || $only == *",$item,"* ]] || die "--build $item is outside --only"
@@ -68,6 +72,28 @@ if [[ -n $build ]]; then
   # A build run only needs the eval of what it builds, since a run without --build did the checks
   selected=("${to_build[@]}")
 fi
+
+if $list; then
+  # The names are for people to read, so the result line keeps out of them
+  result_fd=2
+  listed=()
+  for name in "${to_build[@]}"; do
+    if buildable "$name"; then
+      echo "$name"
+      listed+=("$name")
+    else
+      note "would skip $name: it's ${system_of[$name]}, not $here"
+    fi
+  done
+  finish 0 "--build $build would build: ${listed[*]:-nothing}"
+fi
+
+out=$(run_dir verify)
+note "logs: $out"
+# Out-links would keep every build alive as a GC root
+printf -v cleanup 'rm -f -- %q/result-*' "$out"
+on_exit "$cleanup"
+
 checks=true
 [[ -n $build ]] && checks=false
 
@@ -119,8 +145,8 @@ if $checks; then
     fi
     json=$out/$name.derivations.json
     # Paths go through the environment because names like ashe@tomoe aren't valid Nix path literals
-    export CACHE_CHECK_LIB=$lib_dir/cache-check.nix CACHE_CHECK_FILE=$json
-    check='import (builtins.getEnv "CACHE_CHECK_LIB") { file = builtins.getEnv "CACHE_CHECK_FILE"; full = FULL; }'
+    export VERIFY_CACHE_LIB=$lib_dir/verify-cache.nix VERIFY_CACHE_FILE=$json
+    check='import (builtins.getEnv "VERIFY_CACHE_LIB") { file = builtins.getEnv "VERIFY_CACHE_FILE"; full = FULL; }'
     if nix derivation show --stdin <"$out/$name.to-build" >"$json" 2>"$out/$name.cache.err" \
       && summary=$(nix eval --impure --raw --expr "${check/FULL/false}" 2>>"$out/$name.cache.err") \
       && nix eval --impure --raw --expr "${check/FULL/true}" >"$out/$name.cache.log" 2>>"$out/$name.cache.err"; then
@@ -140,8 +166,8 @@ logged() {
 
 built_local=false
 for name in "${to_build[@]}"; do
-  if [[ ${system_of[$name]} != x86_64-linux && ${system_of[$name]} != unknown ]]; then
-    note "skipping the build of $name: it's ${system_of[$name]}, not x86_64-linux"
+  if ! buildable "$name"; then
+    note "skipping the build of $name: it's ${system_of[$name]}, not $here"
     continue
   fi
   if [[ " ${evaluated[*]} " != *" $name "* ]]; then
@@ -150,7 +176,7 @@ for name in "${to_build[@]}"; do
   fi
   # The package diff compares against this machine, so it only means something for its own outputs
   diff=never
-  if grep -qxF "$name" <<<"$local_outputs"; then
+  if [[ -n ${is_local[$name]+x} ]]; then
     diff=auto
     built_local=true
   fi

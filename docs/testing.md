@@ -17,7 +17,7 @@ Test a change by evaluating every configuration it reaches and building every x8
 - Build a home: `nh home build . -c <name>`
 - Build a package: `nix build .#<pkg> --no-link`
 - Checks: `.agents/lib/verify.sh` runs `nix flake check`, evaluates every configuration and lists what would build locally, without building anything.
-- Builds: `.agents/lib/verify.sh --build <names>` only evaluates and builds those. Names are comma-separated outputs, `local` (this machine's) or `all` (every x86_64-linux output). Naming artemis just notes that it was skipped.
+- Builds: `.agents/lib/verify.sh --build <names>` only evaluates and builds those. Names are comma-separated outputs, `local` (this machine's) or `all` (every output for this machine's system). Add `--list` to print the names it would build and stop. Naming artemis just notes that it was skipped.
 
 `artemis` is aarch64-darwin, so eval it but don't build it. nh's package diff compares against this machine, so it only means something for `tomoe` and `ashe@tomoe`. Run only one system or home build at a time to keep memory free, even across workspaces.
 
