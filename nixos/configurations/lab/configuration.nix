@@ -36,7 +36,7 @@
   freshrss.enable = true;
   grafana.enable = true;
   homepage.enable = true;
-  opentodo.enable = "local";
+  opentodo.enable = "public";
   jellyfin.enable = "public";
   qbittorrent.enable = true;
   tailscale.enable = true;
