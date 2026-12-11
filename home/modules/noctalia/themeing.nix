@@ -7,11 +7,16 @@
 
 # Noctalia's palette carried into other apps, with the fonts and icons that go with it
 {
-  options.noctalia.themeing.enable =
-    lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, fonts and icons"
-    // {
-      default = true;
-    };
+  options.noctalia.themeing = {
+    enable =
+      lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, fonts and icons"
+      // {
+        default = true;
+      };
+
+    # Fluxer is installed as a plain package, so there's no module to follow
+    fluxer.enable = lib.mkEnableOption "a Noctalia theme for Fluxer, imported once from its theme settings";
+  };
 
   config = lib.mkIf (config.noctalia.enable && config.noctalia.themeing.enable) (
     lib.mkMerge [
@@ -137,6 +142,84 @@
             input_path = "${t3Theme}";
             output_path = rendered;
             post_hook = "${config.home.profileDirectory}/bin/t3 theme set ${rendered} --id noctalia";
+          };
+        }
+      ))
+      (lib.mkIf config.noctalia.themeing.fluxer.enable (
+        let
+          # Fluxer's solid base colours, leaving its translucent overlays and presence colours to sit on top
+          fluxerColors =
+            mode:
+            let
+              color = token: "{{ colors.${token}.${mode}.hex }}";
+            in
+            {
+              "--background-primary" = color "surface";
+              "--background-secondary" = color "surface_container_low";
+              "--background-secondary-lighter" = color "surface_container";
+              "--background-secondary-alt" = color "surface_container";
+              "--background-textarea" = color "surface_container";
+              "--background-channel-header" = color "surface_container";
+              "--background-tertiary" = color "surface_container_high";
+              "--guild-list-foreground" = color "surface_container_high";
+              "--background-header-primary" = color "surface_container_highest";
+              "--background-header-secondary" = color "surface_container_highest";
+              "--background-header-primary-hover" = color "outline_variant";
+              "--control-button-hover-bg" = color "surface_container_highest";
+              "--control-button-active-bg" = color "outline_variant";
+              "--text-primary" = color "on_surface";
+              "--text-chat" = color "on_surface";
+              "--text-secondary" = color "on_surface_variant";
+              "--text-primary-muted" = color "on_surface_variant";
+              "--text-chat-muted" = color "on_surface_variant";
+              "--text-tertiary" = color "outline";
+              "--text-tertiary-muted" = color "outline";
+              "--text-tertiary-secondary" = color "outline";
+              "--brand-primary" = color "primary";
+              "--brand-primary-foreground" = color "primary";
+              "--brand-secondary" = "color-mix(in srgb, ${color "primary"} 85%, ${color "on_primary"})";
+              "--brand-primary-light" = "color-mix(in srgb, ${color "primary"} 60%, ${color "on_surface"})";
+              "--text-on-brand-primary" = color "on_primary";
+              "--text-on-brand-primary-light" = color "surface";
+              "--text-link" = color "primary";
+              "--text-selection" = "color-mix(in srgb, ${color "primary"} 35%, transparent)";
+              "--focus-primary" = color "primary";
+              "--border-color" = "color-mix(in srgb, ${color "outline_variant"} 60%, transparent)";
+              "--border-color-hover" = color "outline_variant";
+              "--border-color-focus" = color "primary";
+              "--status-danger" = color "error";
+              "--control-button-danger-text" = color "error";
+              "--button-danger-fill" = color "error";
+              "--button-danger-active-fill" = "color-mix(in srgb, ${color "error"} 85%, ${color "on_error"})";
+              "--button-danger-text" = color "on_error";
+            };
+
+          # Fluxer sets its colours without !important, and inline from Theme Studio
+          block =
+            selector: mode:
+            "${selector} {\n"
+            + lib.concatStrings (
+              lib.mapAttrsToList (name: value: "  ${name}: ${value} !important;\n") (fluxerColors mode)
+            )
+            + "}\n";
+
+          # Each Fluxer theme gets the matching Noctalia palette, so it follows Fluxer's own light or dark choice
+          fluxerTheme = pkgs.writeText "fluxer-noctalia.css" ''
+            /**
+             * @name Noctalia
+             * @description Colours from the Noctalia shell's palette
+             */
+
+            ${block ":root,\n.theme-dark,\n.theme-coal,\n.theme-dark_legacy" "dark"}
+            ${block ".theme-light" "light"}
+          '';
+        in
+        {
+
+          # Written to a folder of its own, which Fluxer watches once it's imported in its theme settings
+          programs.noctalia.settings.theme.templates.user.fluxer-theme = {
+            input_path = "${fluxerTheme}";
+            output_path = "$XDG_DATA_HOME/noctalia/fluxer/noctalia.css";
           };
         }
       ))

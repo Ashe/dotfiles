@@ -21,6 +21,7 @@
   mangohud.enable = true;
   neovim.enable = true;
   noctalia.enable = true;
+  noctalia.themeing.fluxer.enable = true;
   obs-studio.enable = true;
   obsidian.enable = true;
   opencode.enable = true;
