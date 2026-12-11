@@ -19,6 +19,7 @@
   mealie = import ./mealie;
   mullvad = import ./mullvad;
   noctalia = import ./noctalia;
+  opentodo = import ./opentodo;
   qbittorrent = import ./qbittorrent;
   ssh = import ./ssh;
   steam = import ./steam;

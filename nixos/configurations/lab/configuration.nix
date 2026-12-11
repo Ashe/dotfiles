@@ -34,6 +34,7 @@
   grafana.enable = true;
   homepage.enable = true;
   mealie.enable = "local";
+  opentodo.enable = "local";
   jellyfin.enable = "public";
   kavita.enable = "public";
   qbittorrent.enable = true;

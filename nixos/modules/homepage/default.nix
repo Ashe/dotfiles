@@ -86,6 +86,7 @@
             "Grafana"
             "FreshRSS"
             "Mealie"
+            "OpenTodo"
             "Tangled"
             "CrowdSec"
             "Shelfmark"
