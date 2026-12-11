@@ -25,7 +25,7 @@ in
 
     subdomain = lib.mkOption {
       type = lib.types.str;
-      default = "opentodo";
+      default = "todo";
       description = "Subdomain to access OpenTodo at.";
     };
 
