@@ -65,6 +65,29 @@ in
       type = "syslog";
     };
 
+    # Failed sign-ins get a 401 with no Basic challenge, which the hub's http-generic-bf misses, so count only sign-in paths because expired sessions also get 401s
+    services.crowdsec.settings.scenarios = lib.mkIf (cfg.enable == "public") [
+      {
+        type = "leaky";
+        name = "local/opentodo-bf";
+        description = "Detect OpenTodo sign-in brute force";
+        filter = "evt.Meta.log_type == 'http_access-log' && evt.Meta.target_fqdn == '${cfg.subdomain}.${config.server.publicDomain}' && evt.Meta.http_status == '401' && evt.Meta.http_path matches '^/api/v1/auth/(login|mfa|passkey/)'";
+        groupby = "evt.Meta.source_ip";
+        capacity = 5;
+        leakspeed = "10s";
+        blackhole = "1m";
+        labels = {
+          service = "opentodo";
+          behavior = "http:bruteforce";
+          label = "OpenTodo Bruteforce";
+          classification = [ "attack.T1110" ];
+          confidence = 3;
+          spoofable = 0;
+          remediation = true;
+        };
+      }
+    ];
+
     # Expose OpenTodo via Caddy
     caddy.services.${cfg.subdomain} = {
       port = cfg.port;
