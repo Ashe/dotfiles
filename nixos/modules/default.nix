@@ -4,6 +4,7 @@
   secrets = import ./secrets;
   adguard = import ./adguard;
   arrstack = import ./arrstack;
+  backups = import ./backups;
   caddy = import ./caddy;
   cockpit = import ./cockpit;
   cosmic = import ./cosmic;

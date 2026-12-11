@@ -99,6 +99,7 @@
             "Byparr"
             "Byparr VPN"
             "Loki"
+            "Zerobyte"
           ];
         }
       ];

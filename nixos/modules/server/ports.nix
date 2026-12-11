@@ -12,6 +12,7 @@
   qbittorrent = 8090;
   suwayomi = 4567;
   uptimeKuma = 3001;
+  zerobyte = 4096;
 
   grafana = {
     web = 3240;
