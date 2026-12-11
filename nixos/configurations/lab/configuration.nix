@@ -25,6 +25,13 @@
     enable = true;
     shelfmark.enable = false;
   };
+  backups = {
+    enable = true;
+    repositories = {
+      root.path = "/var/backups/restic";
+      data.path = "/data/backups/restic";
+    };
+  };
   caddy = {
     enable = true;
     caCertificate = ./caddy-ca.crt;
