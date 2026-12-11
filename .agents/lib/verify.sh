@@ -4,37 +4,34 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-usage="usage: verify.sh [-C repo] [--only name[,name...]] [--build name|local|all[,...]] [--eval-only] [--out <dir>]"
+usage="usage: verify.sh [-C repo] [--only name[,name...]] [--build name|local|all[,...]]  (exit 0 all passed, 1 something failed, 2 usage or tool error)"
 dir=$PWD
 only=""
 build=""
-eval_only=false
-out=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) dir=$2; shift 2 ;;
     --only) only=",$2,"; shift 2 ;;
     --build) build="${build:+$build,}$2"; shift 2 ;;
-    --eval-only) eval_only=true; shift ;;
-    --out) out=$2; shift 2 ;;
     *) die "$usage" ;;
   esac
 done
-[[ -n $build ]] && $eval_only && die "--build and --eval-only don't mix"
+[[ -n $build ]] && refuse_if_wrapped
 use_repo "$dir"
-out=${out:-$(scratch)}
-mkdir -p "$out"
-out=$(realpath "$out")
+out=$(run_dir verify)
 note "logs: $out"
-
-local_outputs=$("$lib_dir/outputs.sh" -C "$repo" --local | awk '{print $2}')
+# Out-links would keep every build alive as a GC root
+printf -v cleanup 'rm -f -- %q/result-*' "$out"
+on_exit "$cleanup"
+# A flake that doesn't evaluate at all is a failed check, not a broken script
+listing=$("$lib_dir/outputs.sh" -C "$repo") || finish 1 "FAIL the flake's outputs don't evaluate, see the error above"
+local_outputs=$("$lib_dir/outputs.sh" -C "$repo" --local | awk '{print $2}') || finish 1 "FAIL this machine's outputs don't evaluate, see the error above"
 failed=()
 report() {
   printf '%-6s %-5s %s\n' "$1" "$2" "$3"
   [[ $2 == ok ]] || failed+=("$1 $3")
 }
 
-listing=$("$lib_dir/outputs.sh" -C "$repo")
 mapfile -t outputs <<<"$listing"
 declare -A system_of=() kind_of=()
 selected=()
@@ -107,7 +104,7 @@ cache_note() {
   printf '%-6s %-5s %s\n' cache "$1" "$2"
 }
 cache_logs=false
-if $checks && ! $eval_only; then
+if $checks; then
   for name in "${evaluated[@]}"; do
     note "checking the cache for $name"
     drv=$(<"$out/$name.drv")
@@ -135,6 +132,12 @@ if $checks && ! $eval_only; then
   done
 fi
 
+# The lock's waiting notes go to the terminal while the build itself goes to its log
+# shellcheck disable=SC2329 # called through with_build_lock
+logged() {
+  "${@:2}" >"$1" 2>&1
+}
+
 built_local=false
 for name in "${to_build[@]}"; do
   if [[ ${system_of[$name]} != x86_64-linux && ${system_of[$name]} != unknown ]]; then
@@ -157,24 +160,20 @@ for name in "${to_build[@]}"; do
     package) cmd=(nix build --no-link "$repo#packages.${system_of[$name]}.$name") ;;
   esac
   note "building $name (waiting for other builds first)"
-  if flock "$(build_lock)" "${cmd[@]}" >"$out/$name.build.log" 2>&1; then
+  if with_build_lock logged "$out/$name.build.log" "${cmd[@]}"; then
     report build ok "$name"
   else
     report build FAIL "$name"
   fi
 done
 
-# Out-links would keep every build alive as a GC root
-rm -f "$out"/result-*
-
 echo
 if [[ ${#failed[@]} -eq 0 ]]; then
-  echo "all passed"
   if $built_local; then echo "package diffs for this machine: $out/<name>.build.log"; fi
   if $cache_logs; then echo "everything that would build here, without glue: $out/<name>.cache.log"; fi
-else
-  echo "failed:"
-  printf -- "- %s\n" "${failed[@]}"
-  echo "see $out/flake-check.log, $out/<name>.eval.log and $out/<name>.build.log"
-  exit 1
+  finish 0 "all passed; logs: $out"
 fi
+echo "failed:"
+printf -- "- %s\n" "${failed[@]}"
+echo "see $out/flake-check.log, $out/<name>.eval.log and $out/<name>.build.log"
+finish 1 "FAIL $(printf '%s, ' "${failed[@]}" | sed 's/, $//'); logs: $out"

@@ -3,6 +3,8 @@
 set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
+# Other code reads stdout, so the result line goes to stderr
+result_fd=2
 
 dir=$PWD
 local_only=false
@@ -28,10 +30,11 @@ all=$(
 
 if ! $local_only; then
   echo "$all"
-  exit 0
+  finish 0 "listed every output"
 fi
 
 host=$(hostname)
 # This machine is the NixOS config named after the host plus the home config for this user on it
 awk -v host="$host" -v home="$USER@$host" \
   '($1 == "nixos" && $2 == host) || ($1 == "home" && $2 == home)' <<<"$all"
+finish 0 "listed this machine's outputs"

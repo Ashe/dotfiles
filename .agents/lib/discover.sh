@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n $new ]] || die "$usage"
 use_repo "$dir"
-out=${out:-$(scratch)}
+out=${out:-$(run_dir discover)}
 mkdir -p "$out/old" "$out/new"
 out=$(realpath "$out")
 
@@ -48,4 +48,4 @@ done <<<"$listing"
 
 list=$(printf '"%s" ' "${configs[@]}")
 nix eval --impure --raw --expr "import $lib_dir/discover-merge.nix { dir = \"$out\"; configs = [ $list ]; }"
-note "raw results: $out"
+finish 0 "printed the module report; raw results: $out"

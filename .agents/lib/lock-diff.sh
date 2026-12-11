@@ -42,3 +42,4 @@ done <<<"$rows"
 echo
 echo "moved: $moved"
 echo "unchanged direct inputs: ${unchanged[*]:-none}"
+finish 0 "printed the input table"

@@ -3,6 +3,8 @@
 set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
+# Other code reads stdout, so the result line goes to stderr
+result_fd=2
 
 usage="usage: workspace.sh new <topic> | remove <path>"
 main_checkout=${DOTFILES_MAIN:-$HOME/.dotfiles}
@@ -23,6 +25,7 @@ case ${1:-} in
     jj -R "$here" git fetch --remote origin >&2
     jj -R "$here" workspace add --name "$name" -r main@origin "$path" >&2
     echo "$path"
+    finish 0 "created $path"
     ;;
 
   remove)
@@ -39,7 +42,7 @@ case ${1:-} in
     jj -R "$from" workspace forget "$name"
     rm -rf -- "$path"
     git -C "$main_checkout" worktree prune
-    echo "removed $path"
+    finish 0 "removed $path"
     ;;
 
   *)

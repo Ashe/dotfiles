@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n $new ]] || die "$usage"
 use_repo "$dir"
-out=${out:-$(scratch)}
+out=${out:-$(run_dir pkg-diff)}
 mkdir -p "$out/old" "$out/new"
 out=$(realpath "$out")
 
@@ -48,4 +48,4 @@ done <<<"$listing"
 
 list=$(printf '"%s" ' "${configs[@]}")
 nix eval --impure --raw --expr "import $lib_dir/pkg-merge.nix { dir = \"$out\"; configs = [ $list ]; }"
-note "raw version maps: $out"
+finish 0 "printed the package report; raw version maps: $out"

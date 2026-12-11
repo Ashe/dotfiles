@@ -4,13 +4,7 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-# Differences exit 1, so errors, including those from common.sh, exit 2 to tell them apart
-die() {
-  echo "error: $*" >&2
-  exit 2
-}
-
-usage="usage: compare.sh [-C repo] --from <rev> [--to <rev>] [--apply <nix function>] <attr>... | compare.sh [-C repo] --from <rev> [--to <rev>] --toplevel <config>..."
+usage="usage: compare.sh [-C repo] --from <rev> [--to <rev>] [--apply <nix function>] <attr>... | compare.sh [-C repo] --from <rev> [--to <rev>] --toplevel <config>...  (exit 0 same, 1 differs, 2 usage or tool error)"
 dir=$PWD
 from=""
 to="@"
@@ -32,18 +26,22 @@ done
 $toplevel && [[ -n $apply ]] && die "--apply only works on attrs"
 use_repo "$dir"
 gitdir=$(jj -R "$repo" git root) || die "can't find the git repo behind $repo"
-out=$(scratch)
+out=$(run_dir compare)
 # Closures leave hundreds of megabytes behind, so keep only the diffs the output points at
-trap 'rm -f "$out"/*.json "$out"/*.txt "$out"/*.err; rmdir "$out" 2>/dev/null || true' EXIT
+printf -v cleanup 'rm -f -- %q/*.json %q/*.txt %q/*.err && rmdir %q 2>/dev/null' "$out" "$out" "$out" "$out"
+on_exit "$cleanup"
 
+# Sets commit, since die inside $(...) would only end the subshell
 commit_of() {
   local ids
   ids=$(jj -R "$repo" log --ignore-working-copy --no-graph -r "$1" -T 'commit_id ++ "\n"') || die "can't resolve $1"
   [[ $(wc -l <<<"$ids") -eq 1 && -n $ids ]] || die "$1 must name exactly one revision"
-  echo "$ids"
+  commit=$ids
 }
-old=$(commit_of "$from")
-new=$(commit_of "$to")
+commit_of "$from"
+old=$commit
+commit_of "$to"
+new=$commit
 note "comparing ${old:0:12} ($from) with ${new:0:12} ($to)"
 if [[ -n $(jj -R "$repo" diff --ignore-working-copy --from "$old" --to "$new" --summary flake.lock) ]]; then
   note "warning: flake.lock differs between them, so input changes will show too"
@@ -56,7 +54,7 @@ flake() {
   echo "builtins.getFlake \"$(url "$1")\""
 }
 
-failed=false
+differs=()
 if ! $toplevel; then
   for attr in "${targets[@]}"; do
     for side in old new; do
@@ -74,11 +72,11 @@ if ! $toplevel; then
     if diff -u --label "$attr ($from)" --label "$attr ($to)" "$out/old.txt" "$out/new.txt"; then
       echo "same: $attr"
     else
-      failed=true
+      differs+=("$attr")
     fi
   done
-  $failed && exit 1
-  exit 0
+  [[ ${#differs[@]} -eq 0 ]] || finish 1 "differs: ${differs[*]}"
+  finish 0 "same: ${targets[*]}"
 fi
 
 for name in "${targets[@]}"; do
@@ -109,7 +107,7 @@ for name in "${targets[@]}"; do
     rm -f "$out/$name.diff"
     continue
   fi
-  failed=true
+  differs+=("$name")
   # Every line starts with the derivation's name, so the changed ones are the names on either side of the diff
   changed=$(grep -E '^[-+][^-+]' "$out/$name.diff" | cut -c2- | cut -d' ' -f1 | sort -u)
   echo "differs: $name, derivations that changed: $(paste -sd' ' <<<"$changed")"
@@ -120,5 +118,5 @@ for name in "${targets[@]}"; do
     rm -f "$out/$name.diff"
   fi
 done
-$failed && exit 1
-exit 0
+[[ ${#differs[@]} -eq 0 ]] || finish 1 "differs: ${differs[*]}"
+finish 0 "same: ${targets[*]}"
