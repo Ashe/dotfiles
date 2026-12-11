@@ -16,7 +16,7 @@ A caller (new-updates or update-and-deploy) may hand over: inputs to update, a c
 
 ## Steps
 
-1. **Workspace.** Make a fresh workspace on origin's `main` so the user's checkout and any parallel work stay untouched: `WS=$($LIB/workspace.sh new update)`. It fetches `origin` first. In the workspace, check that local `main` equals `main@origin` (`jj log -r 'main@origin..main'` is empty). If not, stop, show those commits and ask.
+1. **Workspace.** Make a fresh workspace on origin's `main` so the user's checkout and any parallel work stay untouched: `WS=$($LIB/workspace.sh new update)`. It fetches `origin` first, and if its `result:` line says the fetch failed, stop and ask whether to go on from what jj last saw. In the workspace, check that local `main` equals `main@origin` (`jj log -r 'main@origin..main'` is empty). If not, stop, show those commits and ask.
 2. **Lock.** If a candidate lock was handed over, the file still exists (run dirs are pruned after 3 days), and `sha256sum flake.nix flake.lock` in `$WS` match the hashes it was resolved from, copy it to `$WS/flake.lock` so the commit matches what the user previewed. Otherwise run `nix flake update [inputs...]` in `$WS`, and if there was a preview, say it was resolved again.
 3. **Summary.** Run `$LIB/update-report.sh -C "$WS" --old-rev @- --new "$WS/flake.lock"`, which reads the old lock from `@-` and prints the same report new-updates shows. Reuse the handed-over summary instead if the lock is the same.
 4. **Describe the lock change** as `flake: Update inputs`, or `flake: Update <input>, <input>` for named inputs, with the most notable version bumps (at most about 10) in the body. Then `jj new` for any fixes.
