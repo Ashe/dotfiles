@@ -21,7 +21,10 @@
 
   ssh.enable = true;
   adguard.enable = true;
-  arrstack.enable = true;
+  arrstack = {
+    enable = true;
+    shelfmark.enable = false;
+  };
   caddy = {
     enable = true;
     caCertificate = ./caddy-ca.crt;
@@ -33,12 +36,9 @@
   freshrss.enable = true;
   grafana.enable = true;
   homepage.enable = true;
-  mealie.enable = "local";
   opentodo.enable = "local";
   jellyfin.enable = "public";
-  kavita.enable = "public";
   qbittorrent.enable = true;
-  suwayomi.enable = "local";
   tailscale.enable = true;
   uptime-kuma.enable = true;
   wireguard.enable = true;
@@ -100,12 +100,9 @@
     (lib.genAttrs
       [
         "jellyfin"
-        "kavita"
-        "suwayomi-server"
         "qbittorrent"
         "sonarr"
         "radarr"
-        "shelfmark"
         "podman-cleanuparr"
       ]
       (_: {
