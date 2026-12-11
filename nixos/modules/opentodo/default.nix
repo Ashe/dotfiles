@@ -59,7 +59,8 @@ in
     };
 
     # CrowdSec — parse OpenTodo's systemd journal for threats
-    crowdsec.acquisitions.opentodo = {
+    # Named after the Caddy service, as public Caddy services require
+    crowdsec.acquisitions.${cfg.subdomain} = {
       journalmatch = "_SYSTEMD_UNIT=podman-opentodo.service";
       type = "syslog";
     };
