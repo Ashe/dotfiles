@@ -8,7 +8,7 @@
 # Noctalia's palette carried into other apps, with the fonts and icons that go with it
 {
   options.noctalia.themeing.enable =
-    lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, fonts and icons"
+    lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, fonts and icons"
     // {
       default = true;
     };
@@ -99,6 +99,47 @@
           end
         '';
       })
+      (lib.mkIf config.t3code.enable (
+        let
+          color = token: "{{ colors.${token}.default.hex }}";
+
+          # T3 Code derives the rest of its palette from canvas and accent, with contrast checks
+          t3Theme = pkgs.writeText "t3code-noctalia.json" (
+            builtins.toJSON {
+              version = 1;
+              name = "Noctalia";
+              appearance = "{{ mode }}";
+              canvas = color "surface";
+              accent = color "primary";
+              colors = {
+                accentForeground = color "on_primary";
+                text = color "on_surface";
+                textMuted = color "on_surface_variant";
+                border = color "outline_variant";
+                error = color "error";
+                errorForeground = color "on_error";
+                errorSurface = color "error_container";
+                terminalBackground = color "terminal_background";
+                terminalForeground = color "terminal_foreground";
+                terminalCursor = color "terminal_cursor";
+                terminalSelection = color "terminal_selection_bg";
+              };
+            }
+          );
+
+          # Hooks get no XDG expansion, so both sides use the path Nix knows
+          rendered = "${config.xdg.stateHome}/noctalia/t3code-theme.json";
+        in
+        {
+
+          # Publish the palette as T3 Code's theme, which its desktop and web apps pick up live
+          programs.noctalia.settings.theme.templates.user.t3code-theme = {
+            input_path = "${t3Theme}";
+            output_path = rendered;
+            post_hook = "${config.home.profileDirectory}/bin/t3 theme set ${rendered} --id noctalia";
+          };
+        }
+      ))
     ]
   );
 }
