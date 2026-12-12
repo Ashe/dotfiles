@@ -58,6 +58,107 @@ let
       cp "$current" "$state"
     '';
   };
+
+  host = config.networking.hostName;
+  revision = builtins.substring 0 12 (
+    if config.system.configurationRevision == null then
+      "unknown"
+    else
+      config.system.configurationRevision
+  );
+
+  # Baking the revision in changes the script every commit, so a switch restarts the unit and it reports the switch
+  lifecycleScript = pkgs.writeShellApplication {
+    name = "ntfy-lifecycle";
+    runtimeInputs = [
+      publish
+      pkgs.coreutils
+      pkgs.systemd
+    ];
+    text = ''
+      state="$STATE_DIRECTORY"
+      boot_id="$(cat /proc/sys/kernel/random/boot_id)"
+
+      # Retries while ntfy is still starting, but gives up quickly on a hung server so boot and switches never stall
+      send() {
+        local topic="$1" priority="$2" tags="$3" title="$4" message="$5"
+        local deadline=$((SECONDS + 20)) timeouts=0 status
+        while ((SECONDS < deadline)); do
+          status=0
+          timeout 5 ntfy-publish --quiet --priority "$priority" --tags "$tags" \
+            --title "$title" --message "$message" "$topic" || status=$?
+          if ((status == 0)); then
+            return 0
+          elif ((status == 124)); then
+            timeouts=$((timeouts + 1))
+            ((timeouts < 2)) || break
+          fi
+          sleep 1
+        done
+        echo "Couldn't send \"$title\" to ntfy" >&2
+      }
+
+      # NTFY_LIFECYCLE_EVENT lets tests pick the event, since boots and shutdowns can't be faked
+      event() {
+        if [[ -n "''${NTFY_LIFECYCLE_EVENT:-}" ]]; then
+          echo "$NTFY_LIFECYCLE_EVENT"
+        elif [[ "$1" == start ]]; then
+          # multi-user.target waits for this unit, so it's only active already when a switch restarts it
+          if systemctl is-active --quiet multi-user.target; then echo switch; else echo boot; fi
+        else
+          local system jobs
+          system="$(systemctl is-system-running || true)"
+          if [[ "$system" != stopping ]]; then
+            echo none
+            return
+          fi
+          jobs="$(systemctl list-jobs --no-legend --plain || true)"
+          if [[ "$jobs" == *reboot.target* || "$jobs" == *kexec.target* ]]; then echo reboot; else echo poweroff; fi
+        fi
+      }
+
+      running="Running ${revision} on kernel $(uname -r)"
+
+      ev="$(event "$1")"
+      case "$ev" in
+        boot)
+          # The previous boot was clean if its shutdown left a marker naming it
+          if [[ ! -e "$state/boot-id" ]] || [[ -e "$state/clean-shutdown" && "$(cat "$state/clean-shutdown")" == "$(cat "$state/boot-id")" ]]; then
+            send ${cfg.topics.system.name} default arrow_up "${host} started" "$running"
+          else
+            send ${cfg.topics.alerts.name} high warning "${host} started after an unclean shutdown" \
+              "It may have lost power or crashed. $running"
+          fi
+          # Soft reboots keep the boot ID, so a leftover marker would hide a later crash
+          rm -f "$state/clean-shutdown"
+          echo "$boot_id" > "$state/boot-id"
+          ;;
+        switch)
+          echo "$boot_id" > "$state/boot-id"
+          message="Now on ${revision}"
+          for file in kernel initrd kernel-modules; do
+            if [[ -e /run/booted-system/$file && "$(readlink -f /run/booted-system/$file)" != "$(readlink -f /run/current-system/$file)" ]]; then
+              message="$message"$'\n'"Reboot needed to use the new kernel"
+              break
+            fi
+          done
+          send ${cfg.topics.system.name} low arrows_counterclockwise "${host} switched" "$message"
+          ;;
+        reboot | poweroff)
+          echo "$boot_id" > "$state/clean-shutdown"
+          if [[ "$ev" == reboot ]]; then
+            send ${cfg.topics.system.name} default arrow_down "${host} is rebooting" "Was running ${revision}"
+          else
+            send ${cfg.topics.system.name} default arrow_down "${host} is shutting down" "Was running ${revision}"
+          fi
+          ;;
+        none)
+          # Stopped outside a shutdown, such as by a rollback, so the next boot can't know whether this boot ended cleanly
+          rm -f "$state/boot-id"
+          ;;
+      esac
+    '';
+  };
 in
 {
   options.ntfy = {
@@ -111,6 +212,12 @@ in
       '';
     };
 
+    lifecycle.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether to send a notification when the host boots, shuts down, reboots or is switched, and an alert when it boots after an unclean shutdown.";
+    };
+
     failedUnits.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -159,6 +266,35 @@ in
     };
 
     environment.systemPackages = [ publish ];
+
+    ntfy.topics.system = lib.mkIf cfg.lifecycle.enable {
+      description = "When the host boots, shuts down, reboots or is switched.";
+    };
+
+    # Notify when the host boots, shuts down or switches
+    systemd.services.ntfy-lifecycle = lib.mkIf cfg.lifecycle.enable {
+      description = "Notify when the host boots, shuts down or switches";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      # Stopping before these at shutdown lets the notice reach phones and desktops
+      after = [
+        "network-online.target"
+        "ntfy-sh.service"
+        "caddy.service"
+        "dbus.service"
+        "tailscaled.service"
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${lib.getExe lifecycleScript} start";
+        ExecStop = "${lib.getExe lifecycleScript} stop";
+        DynamicUser = true;
+        StateDirectory = "ntfy-lifecycle";
+        TimeoutStartSec = 30;
+        TimeoutStopSec = 30;
+      };
+    };
 
     # Notify about failed units
     systemd.services.ntfy-failed-units = lib.mkIf cfg.failedUnits.enable {
