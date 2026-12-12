@@ -51,6 +51,10 @@
       "d /data/media/shows 0755 arrstack arrstack -"
       "d /data/media/anime 0755 arrstack arrstack -"
       "d /data/media/music 0755 arrstack arrstack -"
+      # Staging folder for manual imports, setgid so uploads stay in the arrstack group
+      "d /data/media/import 2775 arrstack arrstack -"
+      # Default ACL keeps new subfolders group-writable so the arrs can move uploads out of them
+      "A+ /data/media/import - - - - default:group::rwx,default:mask::rwx"
     ];
 
     # Shared podman network for the containerised services
