@@ -41,6 +41,8 @@ in
     # The image runs as distroless nonroot, uid and gid 65532
     systemd.tmpfiles.rules = [
       "d ${dataDir} 0700 65532 65532 -"
+      # Exists before the first archive, so restic never finds the folder missing
+      "d ${dataDir}/backups 0700 65532 65532 -"
     ];
 
     # OpenTodo isn't in nixpkgs, so run the upstream image and follow its 1.x releases
@@ -54,9 +56,21 @@ in
         OPENTODO_ALLOW_SIGNUP = "false";
         # Caddy proxies every request, so first-owner setup needs the one-time code from the journal
         OPENTODO_SETUP_CODE = "required";
+        # Seeds OpenTodo's own nightly archive once, unless backups were already set up in Settings
+        OPENTODO_BACKUP_DESTINATION = "local";
+        OPENTODO_BACKUP_SCHEDULE = "daily";
+        # The container runs on UTC, so 01:00 lands well before restic's 03:30 run all year
+        OPENTODO_BACKUP_TIME = "01:00";
+        # Restic keeps the long history
+        OPENTODO_BACKUP_KEEP = "3";
+        # Restic compresses and encrypts, and plain archives let it skip unchanged attachments
+        OPENTODO_BACKUP_COMPRESS = "false";
       };
       extraOptions = [ "--pull=newer" ];
     };
+
+    # Back up OpenTodo's archives, which hold a consistent copy of the database
+    backups.services.opentodo.paths = [ "${dataDir}/backups" ];
 
     # CrowdSec — parse OpenTodo's systemd journal for threats
     # Named after the Caddy service, as public Caddy services require
