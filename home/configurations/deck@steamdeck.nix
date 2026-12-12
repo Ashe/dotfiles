@@ -10,6 +10,7 @@
 
   nixgl.enable = true;
   btop.enable = true;
+  chatterino.enable = true;
   fastfetch.enable = true;
   neovim.enable = true;
   obs-studio.enable = true;
@@ -48,7 +49,6 @@
 
       # Programs
       bat
-      chatterino2
       gnome-sound-recorder
       magic-wormhole-rs
       nicotine-plus

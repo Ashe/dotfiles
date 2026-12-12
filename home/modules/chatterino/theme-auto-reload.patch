@@ -1,0 +1,25 @@
+--- a/src/singletons/Theme.cpp
++++ b/src/singletons/Theme.cpp
+@@ -346,6 +346,8 @@
+                      });
+ #endif
+ 
++    // Pick up theme files rewritten by other tools without a restart
++    this->setAutoReload(true);
+     this->update();
+ }
+ 
+@@ -393,6 +395,13 @@
+         themeJSON = loadTheme(theme);
+         themePath = theme.path;
+ 
++        // Keep the current theme while its file is half written
++        if (!themeJSON && this->isAutoReloading() &&
++            !this->currentThemeJson_.isEmpty())
++        {
++            return;
++        }
++
+         if (!themeJSON)
+         {
+             qCWarning(chatterinoTheme)

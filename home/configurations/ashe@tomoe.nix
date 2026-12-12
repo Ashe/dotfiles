@@ -13,6 +13,7 @@
   bash.enable = true;
   blanket.enable = true;
   btop.enable = true;
+  chatterino.enable = true;
   claude.enable = true;
   defaults.enable = true;
   dolphin.enable = true;
@@ -52,7 +53,6 @@
       # Programs
       bat
       bitwarden-desktop
-      chatterino2
       (discord.override {
         # Discord 1.0.171 dropped the module updater and only finds modules through localModulesRoot
         unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {

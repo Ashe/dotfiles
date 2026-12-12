@@ -2,6 +2,7 @@
   (import ./bash)
   (import ./blanket)
   (import ./btop)
+  (import ./chatterino)
   (import ./claude)
   (import ./daw-plugins)
   (import ./defaults)
