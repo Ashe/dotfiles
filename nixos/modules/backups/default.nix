@@ -54,6 +54,84 @@ let
   );
   jobNames = map (job: job.name) jobs;
   initUnit = repo: "restic-init-${repo}.service";
+
+  # Every timer-driven restic unit, with how the report names it
+  reportUnits =
+    map (job: "restic-backups-${job.name}") jobs ++ map (repo: "restic-backups-${repo}") repoNames;
+  reportLabels =
+    map (job: "${job.service} → ${job.repo}") jobs
+    ++ map (repo: "${repo} forget, prune and check") repoNames;
+
+  # Kuma's push URL is only reachable from the LAN, so a token in the store is fine
+  heartbeatToken = builtins.substring 0 32 (
+    builtins.hashString "sha256" "${config.networking.hostName}-backups-heartbeat"
+  );
+
+  report = pkgs.writeShellApplication {
+    name = "backups-report";
+    runtimeInputs = [
+      config.ntfy.publish
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.systemd
+    ];
+    text = ''
+      units=(${lib.escapeShellArgs reportUnits})
+      labels=(${lib.escapeShellArgs reportLabels})
+      healthy=true
+      lines=()
+
+      epoch() {
+        local value="''${1#@}"
+        case "$value" in
+          "" | *[!0-9]*) echo "" ;;
+          *) echo "$value" ;;
+        esac
+      }
+
+      boot="$(epoch "$(systemctl show -P UserspaceTimestamp --timestamp=unix)")"
+
+      for i in "''${!units[@]}"; do
+        unit="''${units[$i]}"
+        trigger="$(epoch "$(systemctl show -P LastTriggerUSec --timestamp=unix "$unit.timer")")"
+        start="$(epoch "$(systemctl show -P ExecMainStartTimestamp --timestamp=unix "$unit.service")")"
+        result="$(systemctl show -P Result "$unit.service")"
+
+        if [ -z "$trigger" ]; then
+          status="not due yet"
+        # Systemd forgets when units ran at reboot, but timers remember when they fired
+        elif [ -z "$start" ] && [ -n "$boot" ] && [ "$trigger" -lt "$boot" ]; then
+          status="ran before the last reboot"
+        # A unit whose dependencies failed, such as a missing mount, keeps its last Result but never starts
+        elif [ -z "$start" ] || [ "$start" -lt "$trigger" ]; then
+          status="didn't run"
+          healthy=false
+        elif [ "$result" != success ]; then
+          status="failed ($result)"
+          healthy=false
+        else
+          status="OK at $(date -d "@$start" +%H:%M)"
+        fi
+        lines+=("''${labels[$i]}: $status")
+      done
+
+      message="$(printf '%s\n' "''${lines[@]}")"
+
+      if [ "$healthy" = true ]; then
+        ${lib.optionalString config.uptime-kuma.enable ''
+          # Ping before publishing, so an ntfy outage doesn't also look like missing backups
+          curl -fsS --max-time 10 -o /dev/null \
+            "http://127.0.0.1:${toString config.uptime-kuma.port}/api/push/${heartbeatToken}?status=up&msg=OK" \
+            || echo "Couldn't reach Uptime Kuma's push monitor" >&2
+        ''}
+        ntfy-publish --quiet --title "Backups OK" --priority low --tags white_check_mark \
+          --message "$message" ${config.ntfy.topics.backups.name}
+      else
+        ntfy-publish --quiet --title "Backups need attention" --priority high --tags warning \
+          --message "$message" ${config.ntfy.topics.backups.name}
+      fi
+    '';
+  };
 in
 {
   options.backups = {
@@ -266,6 +344,37 @@ in
                 }
               ) jobs
             );
+        })
+
+        (lib.mkIf (hasPassword && config.ntfy.enable) {
+
+          ntfy.topics.backups.description = "Nightly backup reports, whether they went fine or not.";
+
+          # Report on the night's backups once maintenance is done
+          systemd.services.backups-report = {
+            description = "Report on restic backups through ntfy";
+            after = map (unit: "${unit}.service") reportUnits;
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = lib.getExe report;
+              DynamicUser = true;
+            };
+          };
+          systemd.timers.backups-report = {
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = "06:00";
+              Persistent = true;
+            };
+          };
+
+          # Alert when the report goes missing, such as when the timers never fired
+          uptime-kuma.monitors.backups = {
+            type = "push";
+            pushToken = heartbeatToken;
+            # A day plus slack, since slow maintenance or catch-up runs delay the report
+            interval = 30 * 60 * 60;
+          };
         })
 
         (lib.mkIf uiEnabled {
