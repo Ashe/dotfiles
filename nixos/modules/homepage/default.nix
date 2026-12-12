@@ -44,6 +44,7 @@
         order. Everything other than `name`/`widgets`/`groups` is
         passed through to homepage's `settings.layout`.
       '';
+      # Within each group, full widgets come first, then plain links, then status-only entries
       default = [
         {
           name = "Media";
@@ -86,8 +87,8 @@
             "Grafana"
             "FreshRSS"
             "Mealie"
-            "OpenTodo"
             "Tangled"
+            "OpenTodo"
             "CrowdSec"
             "Shelfmark"
             "Cockpit"
@@ -95,11 +96,11 @@
             "Cleanuparr"
             "Alloy"
             "Victoria Metrics"
+            "Zerobyte"
             "Wireguard"
             "Byparr"
             "Byparr VPN"
             "Loki"
-            "Zerobyte"
           ];
         }
       ];
