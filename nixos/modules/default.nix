@@ -20,6 +20,7 @@
   mealie = import ./mealie;
   mullvad = import ./mullvad;
   noctalia = import ./noctalia;
+  ntfy = import ./ntfy;
   opentodo = import ./opentodo;
   qbittorrent = import ./qbittorrent;
   ssh = import ./ssh;

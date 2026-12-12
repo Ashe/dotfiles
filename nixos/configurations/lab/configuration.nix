@@ -46,6 +46,7 @@
   homepage.enable = true;
   opentodo.enable = "public";
   jellyfin.enable = "public";
+  ntfy.enable = true;
   qbittorrent.enable = true;
   tailscale.enable = true;
   uptime-kuma.enable = true;

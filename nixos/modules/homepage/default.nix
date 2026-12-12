@@ -97,6 +97,7 @@
             "Alloy"
             "Victoria Metrics"
             "Zerobyte"
+            "ntfy"
             "Wireguard"
             "Byparr"
             "Byparr VPN"
