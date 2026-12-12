@@ -31,6 +31,7 @@
       root.path = "/var/backups/restic";
       data.path = "/data/backups/restic";
     };
+    ui.organizationId = "01a269e0-8d69-7253-9518-6371ff3e2ee4";
   };
   caddy = {
     enable = true;
