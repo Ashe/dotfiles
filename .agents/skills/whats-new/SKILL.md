@@ -1,9 +1,9 @@
 ---
-name: new-updates
+name: whats-new
 description: Preview what `nix flake update` would bring to these dotfiles without touching flake.lock - new features in the programs the user uses, breaking changes and big version jumps, and home-manager news and option changes. Use when the user asks what's new, what an update would change, or about new versions of a program they use.
 ---
 
-# new-updates
+# whats-new
 
 Read-only preview of a flake update. `flake.lock` must stay byte-identical: never run `nix flake update` without `--output-lock-file`, and never `nix flake lock`.
 

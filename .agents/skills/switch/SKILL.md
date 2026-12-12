@@ -1,10 +1,9 @@
 ---
-name: rebuild-switch
-description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally home servers such as lab over ssh. Run only when the user runs this skill or asks to switch in words.
-disable-model-invocation: true
+name: switch
+description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally home servers such as lab over ssh. Use when the user runs this skill, asks to switch in words, or a skill they ran hands over to it. Never use it on your own initiative, since it changes live machines.
 ---
 
-# rebuild-switch
+# switch
 
 Follow this whenever the user asks to switch, by running this skill or in words, or when a skill they ran hands over to it. That counts as the user asking to switch the machines they named, or this machine when they named none, as `AGENTS.md` allows. If your harness won't invoke this skill for you, read this file and follow it. Only one switch runs at a time.
 
