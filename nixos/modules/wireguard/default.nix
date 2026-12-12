@@ -235,7 +235,6 @@
       lib.mkIf
         (lib.all (k: config.secrets.available ? ${k}) [
           "wireguard-address"
-          "wireguard-comment-1"
           "wireguard-dns"
           "wireguard-peer-allowed-ips"
           "wireguard-peer-endpoint"
@@ -246,7 +245,6 @@
           mode = "0400";
           content = lib.concatMapStrings (line: line + "\n") [
             "[Interface]"
-            config.sops.placeholder.wireguard-comment-1
             "PrivateKey = ${config.sops.placeholder.wireguard-private-key}"
             "Address = ${config.sops.placeholder.wireguard-address}"
             "DNS = ${config.sops.placeholder.wireguard-dns}"
@@ -274,7 +272,7 @@
     assertions = [
       {
         assertion = config.sops.templates ? wireguard-conf;
-        message = "wireguard: the host's secrets file needs wireguard-private-key, wireguard-address, wireguard-dns, wireguard-peer-public-key, wireguard-peer-allowed-ips, wireguard-peer-endpoint and wireguard-comment-1";
+        message = "wireguard: the host's secrets file needs wireguard-private-key, wireguard-address, wireguard-dns, wireguard-peer-public-key, wireguard-peer-allowed-ips and wireguard-peer-endpoint";
       }
     ];
   };
