@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 
@@ -12,6 +13,7 @@ let
   hasAppSecret = config.secrets.available ? zerobyte-app-secret;
   uiEnabled = cfg.ui.enable && hasAppSecret;
   provisioned = uiEnabled && hasPassword && cfg.ui.organizationId != null;
+  passwordFile = config.sops.secrets.restic-password.path;
 
   # Zerobyte holds repository locks while someone browses, so wait them out instead of failing
   retryLock = "--retry-lock 10m";
@@ -39,22 +41,23 @@ let
   );
 
   repoNames = lib.attrNames cfg.repositories;
+
+  # One backup job for every repository a service goes to, leaving unknown names to the assertion
+  jobs = lib.concatLists (
+    lib.mapAttrsToList (
+      service: settings:
+      map (repo: {
+        name = "${service}-${repo}";
+        inherit service settings repo;
+      }) (lib.filter (repo: cfg.repositories ? ${repo}) settings.repositories)
+    ) cfg.services
+  );
+  jobNames = map (job: job.name) jobs;
+  initUnit = repo: "restic-init-${repo}.service";
 in
 {
   options.backups = {
-    enable = lib.mkEnableOption "nightly restic backups of service state";
-
-    paths = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "Paths to back up. Service modules append their own state.";
-    };
-
-    exclude = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "Restic exclude patterns. Service modules append their own.";
-    };
+    enable = lib.mkEnableOption "restic backups of service state";
 
     repositories = lib.mkOption {
       type = lib.types.attrsOf (
@@ -69,7 +72,51 @@ in
       example = {
         root.path = "/var/backups/restic";
       };
-      description = "Restic repositories. Each gets its own full backup of `backups.paths`, so they stay independent.";
+      description = ''
+        Restic repositories. Each service gets its own backup in every
+        repository it lists, so they stay independent. Every night at 05:00
+        each repository forgets old snapshots, keeping 7 daily, 4 weekly and
+        12 monthly per service, and checks itself. A removed service's newest
+        snapshots stay until deleted by hand.
+      '';
+    };
+
+    services = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            paths = lib.mkOption {
+              type = lib.types.nonEmptyListOf lib.types.str;
+              description = "Paths to back up.";
+            };
+
+            exclude = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              description = "Restic exclude patterns.";
+            };
+
+            repositories = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = repoNames;
+              defaultText = lib.literalExpression "lib.attrNames config.backups.repositories";
+              description = "Names from `backups.repositories` to back up to.";
+            };
+
+            schedule = lib.mkOption {
+              type = lib.types.str;
+              default = "03:30";
+              example = "hourly";
+              description = "When to back up, as a systemd calendar expression. Missed runs happen at the next boot.";
+            };
+          };
+        }
+      );
+      default = { };
+      example = {
+        opentodo.paths = [ "/var/lib/opentodo/backups" ];
+      };
+      description = "Services to back up, each into its own snapshots tagged with its name. Service modules add their own.";
     };
 
     ui = {
@@ -99,102 +146,174 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable (
-    lib.mkMerge [
-      {
-        assertions = [
-          {
-            assertion = cfg.repositories != { };
-            message = "backups: set at least one of backups.repositories";
-          }
-        ];
+  config = lib.mkMerge [
+    {
+      warnings =
+        lib.optional (!cfg.enable && cfg.services != { })
+          "backups: ${lib.concatStringsSep ", " (lib.attrNames cfg.services)} asked to be backed up, but backups.enable is off";
+    }
 
-        warnings =
-          lib.optional (
-            !hasPassword
-          ) "backups: nothing is backed up until restic-password is in the host's secrets file"
-          ++ lib.optional (
-            cfg.ui.enable && !hasAppSecret
-          ) "backups: Zerobyte stays off until zerobyte-app-secret is in the host's secrets file";
-      }
-
-      (lib.mkIf hasPassword {
-        services.restic.backups = lib.mapAttrs (_: repo: {
-          repository = repo.path;
-          passwordFile = config.sops.secrets.restic-password.path;
-          initialize = true;
-          inherit (cfg) paths exclude;
-          extraBackupArgs = [ retryLock ];
-          pruneOpts = [
-            retryLock
-            "--keep-daily 7"
-            "--keep-weekly 4"
-            "--keep-monthly 12"
-          ];
-          checkOpts = [ retryLock ];
-          timerConfig = {
-            OnCalendar = "03:30";
-            Persistent = true;
-          };
-        }) cfg.repositories;
-
-        # One repository at a time, so services a backup stops are never stopped twice at once
-        systemd.services = lib.listToAttrs (
-          lib.imap0 (
-            i: name:
-            lib.nameValuePair "restic-backups-${name}" {
-              unitConfig.RequiresMountsFor = [ cfg.repositories.${name}.path ];
-              after = lib.optional (i > 0) "restic-backups-${lib.elemAt repoNames (i - 1)}.service";
+    (lib.mkIf cfg.enable (
+      lib.mkMerge [
+        {
+          assertions = [
+            {
+              assertion = cfg.repositories != { };
+              message = "backups: set at least one of backups.repositories";
             }
-          ) repoNames
-        );
-      })
+            {
+              assertion = lib.allUnique (repoNames ++ jobNames);
+              message = "backups: a <service>-<repository> job name clashes with another job or repository name";
+            }
+          ]
+          ++ lib.mapAttrsToList (service: settings: {
+            assertion = lib.all (repo: cfg.repositories ? ${repo}) settings.repositories;
+            message = "backups.services.${service}.repositories names a repository that backups.repositories doesn't define";
+          }) cfg.services;
 
-      (lib.mkIf uiEnabled {
-        sops.secrets = {
-          zerobyte-app-secret.restartUnits = [ "zerobyte.service" ];
-          restic-password.restartUnits = lib.mkIf provisioned [ "zerobyte.service" ];
-        };
+          warnings =
+            lib.optional (
+              !hasPassword
+            ) "backups: nothing is backed up until restic-password is in the host's secrets file"
+            ++ lib.optional (
+              cfg.ui.enable && !hasAppSecret
+            ) "backups: Zerobyte stays off until zerobyte-app-secret is in the host's secrets file";
+        }
 
-        services.zerobyte = {
-          enable = true;
+        (lib.mkIf hasPassword {
+          services.restic.backups =
+            # Repository upkeep, with no paths so it only forgets, prunes and checks
+            lib.mapAttrs (_: repo: {
+              repository = repo.path;
+              inherit passwordFile;
+              pruneOpts = [
+                retryLock
+                "--group-by host,tags"
+                "--keep-daily 7"
+                "--keep-weekly 4"
+                "--keep-monthly 12"
+              ];
+              checkOpts = [ retryLock ];
+              timerConfig = {
+                OnCalendar = "05:00";
+                Persistent = true;
+              };
+            }) cfg.repositories
+            // lib.listToAttrs (
+              map (
+                job:
+                lib.nameValuePair job.name {
+                  repository = cfg.repositories.${job.repo}.path;
+                  inherit passwordFile;
+                  inherit (job.settings) paths exclude;
+                  extraBackupArgs = [
+                    retryLock
+                    "--tag ${utils.escapeSystemdExecArg job.service}"
+                  ];
+                  timerConfig = {
+                    OnCalendar = job.settings.schedule;
+                    Persistent = true;
+                  };
+                }
+              ) jobs
+            );
 
-          # Repositories are root's, and in-place restores must give files back their owners
-          user = "root";
-          group = "root";
+          systemd.services =
+            # Several jobs initialising a new repository at once could leave it with mismatched keys
+            lib.mapAttrs' (
+              name: repo:
+              lib.nameValuePair "restic-init-${name}" {
+                description = "Initialise the ${name} restic repository";
+                unitConfig.RequiresMountsFor = [ repo.path ];
+                environment = {
+                  RESTIC_REPOSITORY = repo.path;
+                  RESTIC_PASSWORD_FILE = passwordFile;
+                };
+                path = [ pkgs.restic ];
+                script = ''
+                  restic --no-cache cat config --no-lock > /dev/null || {
+                    status=$?
+                    if [ "$status" -eq 10 ]; then
+                      restic --no-cache init
+                    else
+                      exit "$status"
+                    fi
+                  }
+                '';
+                # Jobs start it on every run, so a moved or deleted repository is set up again
+                serviceConfig.Type = "oneshot";
+              }
+            ) cfg.repositories
+            // lib.mapAttrs' (
+              name: repo:
+              lib.nameValuePair "restic-backups-${name}" {
+                unitConfig.RequiresMountsFor = [ repo.path ];
+                wants = [ (initUnit name) ];
+                # Prune locks the repository, so it waits for backups that start alongside it, such as catch-up runs at boot
+                after = [
+                  (initUnit name)
+                ]
+                ++ map (job: "restic-backups-${job.name}.service") (lib.filter (job: job.repo == name) jobs);
+              }
+            ) cfg.repositories
+            // lib.listToAttrs (
+              map (
+                job:
+                lib.nameValuePair "restic-backups-${job.name}" {
+                  unitConfig.RequiresMountsFor = [ cfg.repositories.${job.repo}.path ] ++ job.settings.paths;
+                  wants = [ (initUnit job.repo) ];
+                  after = [ (initUnit job.repo) ];
+                }
+              ) jobs
+            );
+        })
 
-          appSecretFile = config.sops.secrets.zerobyte-app-secret.path;
-          provisioningFile = lib.mkIf provisioned provisioning;
-          settings = {
-            BASE_URL = url;
-            PORT = cfg.ui.port;
-            TRUST_PROXY = true;
+        (lib.mkIf uiEnabled {
+          sops.secrets = {
+            zerobyte-app-secret.restartUnits = [ "zerobyte.service" ];
+            restic-password.restartUnits = lib.mkIf provisioned [ "zerobyte.service" ];
           };
-        };
 
-        # Upstream bounds it to CAP_SYS_ADMIN, which would leave root unable to read or restore service state
-        systemd.services.zerobyte.serviceConfig.CapabilityBoundingSet = [
-          "CAP_CHOWN"
-          "CAP_DAC_OVERRIDE"
-          "CAP_DAC_READ_SEARCH"
-          "CAP_FOWNER"
-          "CAP_FSETID"
-        ];
+          services.zerobyte = {
+            enable = true;
 
-        # Expose Zerobyte via Caddy
-        caddy.services.${cfg.ui.subdomain}.port = cfg.ui.port;
+            # Repositories are root's, and in-place restores must give files back their owners
+            user = "root";
+            group = "root";
 
-        # Monitor Zerobyte via uptime-kuma
-        uptime-kuma.monitors.zerobyte.port = cfg.ui.port;
+            appSecretFile = config.sops.secrets.zerobyte-app-secret.path;
+            provisioningFile = lib.mkIf provisioned provisioning;
+            settings = {
+              BASE_URL = url;
+              PORT = cfg.ui.port;
+              TRUST_PROXY = true;
+            };
+          };
 
-        # Create Zerobyte entry for homepage
-        homepage.services.Zerobyte = {
-          icon = "mdi-backup-restore";
-          description = "Browse and restore backups";
-          href = url;
-          ping = "http://127.0.0.1:${toString cfg.ui.port}";
-        };
-      })
-    ]
-  );
+          # Upstream bounds it to CAP_SYS_ADMIN, which would leave root unable to read or restore service state
+          systemd.services.zerobyte.serviceConfig.CapabilityBoundingSet = [
+            "CAP_CHOWN"
+            "CAP_DAC_OVERRIDE"
+            "CAP_DAC_READ_SEARCH"
+            "CAP_FOWNER"
+            "CAP_FSETID"
+          ];
+
+          # Expose Zerobyte via Caddy
+          caddy.services.${cfg.ui.subdomain}.port = cfg.ui.port;
+
+          # Monitor Zerobyte via uptime-kuma
+          uptime-kuma.monitors.zerobyte.port = cfg.ui.port;
+
+          # Create Zerobyte entry for homepage
+          homepage.services.Zerobyte = {
+            icon = "mdi-backup-restore";
+            description = "Browse and restore backups";
+            href = url;
+            ping = "http://127.0.0.1:${toString cfg.ui.port}";
+          };
+        })
+      ]
+    ))
+  ];
 }
