@@ -15,6 +15,7 @@
   (import ./mpv)
   (import ./neovim)
   (import ./noctalia)
+  (import ./ntfy)
   (import ./nixgl)
   (import ./obs-studio)
   (import ./obsidian)
