@@ -7,6 +7,10 @@
 
 let
   tomlFormat = pkgs.formats.toml { };
+  jsonFormat = pkgs.formats.json { };
+
+  # AutoKuma takes each file's name as its id, so the prefix keeps notifications from clashing with monitors
+  notificationIds = map (id: "notification-${id}") (lib.attrNames config.uptime-kuma.notifications);
 
   # Generate a directory of .toml files, one per declared monitor
   monitorsDir = pkgs.linkFarm "autokuma-monitors" (
@@ -23,6 +27,13 @@ let
         // lib.optionalAttrs (monitor.type == "port") {
           hostname = monitor.host;
           inherit (monitor) port;
+        }
+        // lib.optionalAttrs (monitor.type == "push") {
+          push_token = monitor.pushToken;
+        }
+        # AutoKuma ignores Uptime Kuma's default notifications, so every monitor lists them
+        // lib.optionalAttrs (notificationIds != [ ]) {
+          notification_name_list = notificationIds;
         };
       in
       {
@@ -30,6 +41,18 @@ let
         path = tomlFormat.generate "${id}.toml" fields;
       }
     ) config.uptime-kuma.monitors
+    ++ lib.mapAttrsToList (id: notification: {
+      name = "notification-${id}.toml";
+      path = tomlFormat.generate "notification-${id}.toml" {
+        type = "notification";
+        active = true;
+        inherit (notification) name;
+        # Kuma stores applyExisting = false and AutoKuma counts it, so leaving it out rewrites the notification every sync
+        config = notification.config // {
+          applyExisting = false;
+        };
+      };
+    }) config.uptime-kuma.notifications
   );
 in
 
@@ -64,12 +87,20 @@ in
                 type = lib.types.enum [
                   "http"
                   "port"
+                  "push"
                 ];
                 default = "http";
+                description = "How to check the service. A push monitor waits for a request to /api/push/<pushToken> at least once every `interval` seconds.";
               };
               port = lib.mkOption {
-                type = lib.types.port;
-                description = "Port to monitor on the local host";
+                type = lib.types.nullOr lib.types.port;
+                default = null;
+                description = "Port to monitor on the local host. Required for http and port monitors.";
+              };
+              pushToken = lib.mkOption {
+                type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9]{32}");
+                default = null;
+                description = "Token in a push monitor's URL. Required for push monitors.";
               };
               host = lib.mkOption {
                 type = lib.types.str;
@@ -91,9 +122,45 @@ in
       default = { };
       description = "Monitors declaratively managed via AutoKuma. Other modules append to this.";
     };
+
+    notifications = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, ... }:
+          {
+            options = {
+              name = lib.mkOption {
+                type = lib.types.str;
+                default = name;
+                description = "Display name shown in the uptime-kuma dashboard";
+              };
+              config = lib.mkOption {
+                type = jsonFormat.type;
+                description = "Provider settings, as Uptime Kuma stores them, including the provider's `type`.";
+              };
+            };
+          }
+        )
+      );
+      default = { };
+      description = "Notification providers declaratively managed via AutoKuma, sent every monitor's alerts. Other modules append to this.";
+    };
   };
 
   config = lib.mkIf config.uptime-kuma.enable {
+
+    assertions = lib.concatLists (
+      lib.mapAttrsToList (id: monitor: [
+        {
+          assertion = monitor.type == "push" -> monitor.pushToken != null;
+          message = "uptime-kuma: push monitor '${id}' needs a pushToken";
+        }
+        {
+          assertion = monitor.type != "push" -> monitor.port != null;
+          message = "uptime-kuma: ${monitor.type} monitor '${id}' needs a port";
+        }
+      ]) config.uptime-kuma.monitors
+    );
 
     # Enable uptime-kuma, a self-hosted uptime monitor and status page
     services.uptime-kuma = {
@@ -128,6 +195,8 @@ in
         AUTOKUMA__DOCKER__ENABLED = "false";
         AUTOKUMA__FILES__FOLLOW_SYMLINKS = "true";
         AUTOKUMA__DATA_PATH = "/var/lib/autokuma";
+        # Monitors that fail to sync are deleted after this grace period, so leave time to notice
+        AUTOKUMA__DELETE_GRACE_PERIOD = "600";
         RUST_LOG = "autokuma=info";
       };
       serviceConfig = {
