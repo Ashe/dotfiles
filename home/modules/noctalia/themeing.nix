@@ -9,7 +9,7 @@
 {
   options.noctalia.themeing = {
     enable =
-      lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, fonts and icons"
+      lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, Chatterino, fonts and icons"
       // {
         default = true;
       };
@@ -142,6 +142,111 @@
             input_path = "${t3Theme}";
             output_path = rendered;
             post_hook = "${config.home.profileDirectory}/bin/t3 theme set ${rendered} --id noctalia";
+          };
+        }
+      ))
+      (lib.mkIf config.chatterino.enable (
+        let
+          color = token: "{{ colors.${token}.default.hex }}";
+
+          # Chatterino reads #AARRGGBB for translucent colours
+          alpha = a: token: "#${a}{{ colors.${token}.default.hex_stripped }}";
+
+          tab = backgrounds: hover: line: text: {
+            backgrounds = {
+              regular = color backgrounds;
+              hover = color hover;
+              unfocused = color backgrounds;
+            };
+            line = {
+              regular = color line;
+              hover = color line;
+              unfocused = color line;
+            };
+            text = color text;
+          };
+
+          # Anything left out falls back to Chatterino's own Dark or Light theme
+          chatterinoTheme = pkgs.writeText "chatterino-noctalia.json" (
+            builtins.toJSON {
+              metadata = {
+
+                # Chatterino names the icon colour, so light icons go with dark mode
+                iconTheme = "{{ mode | replace: 'dark', 'swap' | replace: 'light', 'dark' | replace: 'swap', 'light' }}";
+              };
+              colors = {
+                accent = color "primary";
+                window = {
+                  background = color "surface_container_lowest";
+                  text = color "on_surface";
+                };
+                messages = {
+                  backgrounds = {
+                    regular = color "surface";
+                    alternate = color "surface_container_low";
+                  };
+                  disabled = alpha "99" "surface";
+                  highlightAnimationStart = alpha "6e" "on_surface";
+                  highlightAnimationEnd = alpha "00" "on_surface";
+                  selection = alpha "40" "primary";
+                  textColors = {
+                    regular = color "on_surface";
+                    caret = color "on_surface";
+                    link = color "primary";
+                    system = color "on_surface_variant";
+                    chatPlaceholder = color "outline";
+                  };
+                };
+                scrollbars = {
+                  background = "#00000000";
+                  thumb = color "outline_variant";
+                  thumbSelected = color "outline";
+                };
+                splits = {
+                  background = color "surface";
+                  messageSeperator = color "outline_variant";
+                  dropPreview = alpha "30" "primary";
+                  dropPreviewBorder = color "primary";
+                  dropTargetRect = alpha "00" "primary";
+                  dropTargetRectBorder = alpha "00" "primary";
+                  resizeHandle = alpha "70" "primary";
+                  resizeHandleBackground = alpha "20" "primary";
+                  header = {
+                    background = color "surface_container";
+                    border = color "outline_variant";
+                    text = color "on_surface";
+                    focusedBackground = color "surface_container_highest";
+                    focusedBorder = color "outline";
+                    focusedText = color "primary";
+                  };
+                  input = {
+                    background = color "surface_container";
+                    backgroundPulse = color "primary_container";
+                    text = color "on_surface";
+                  };
+                };
+                tabs = {
+                  dividerLine = color "outline_variant";
+                  liveIndicator = color "error";
+                  regular = tab "surface_container" "surface_container_high" "outline_variant" "on_surface_variant";
+                  newMessage = tab "surface_container" "surface_container_high" "outline" "on_surface";
+                  highlighted = tab "surface_container" "surface_container_high" "tertiary" "on_surface";
+                  selected = tab "secondary_container" "secondary_container" "primary" "on_secondary_container";
+                };
+              };
+            }
+          );
+        in
+        {
+
+          # Chatterino lists themes from its Themes folder at startup and follows the selected one live with the patch
+          programs.noctalia.settings.theme.templates.user.chatterino-theme = {
+            input_path = "${chatterinoTheme}";
+            output_path = "$XDG_DATA_HOME/chatterino/Themes/Noctalia.json";
+          };
+          chatterino = {
+            autoReloadTheme = true;
+            settings.appearance.theme.name = "Noctalia.json";
           };
         }
       ))
