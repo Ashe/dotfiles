@@ -6,39 +6,36 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-usage="usage: upstream-patrol.sh [-C repo]  (exit 0 every wait goes on, 1 a wait is over or a marker is bad, 2 usage or tool error, 3 some couldn't be checked)"
+usage="usage: upstream-patrol.sh [-C repo] [-r revision]  (revision defaults to @, exit 0 every wait goes on, 1 a wait is over or a marker is bad, 2 usage or tool error, 3 some couldn't be checked)"
 dir=$PWD
+target=@
 while [[ $# -gt 0 ]]; do
   case $1 in
     -C) [[ $# -ge 2 ]] || die "$usage"; dir=$2; shift 2 ;;
+    -r) [[ $# -ge 2 ]] || die "$usage"; target=$2; shift 2 ;;
     *) die "$usage" ;;
   esac
 done
 use_repo "$dir"
+# jj reads and prints paths relative to the current directory, so the root keeps them repo-relative
+cd "$repo"
 run=$(run_dir upstream-patrol) || die "no run dir"
+
+# Resolved once after the snapshot, so every read below sees the same commit
+commit=$(jj -R "$repo" --ignore-working-copy log --no-graph -r "exactly($target, 1)" -T 'commit_id' 2>"$run/revision.err") ||
+  die "can't resolve $target to one revision: $(grep -m1 'Error' "$run/revision.err" || echo "see $run/revision.err")"
+note "checking $target ($(jj -R "$repo" --ignore-working-copy log --no-graph -r "$commit" -T 'commit_id.short() ++ " " ++ description.first_line()'))"
 
 # Built in pieces so this file never holds a marker of its own
 prefix="# Wait""ing: "
-self_files=(.agents/lib/upstream-patrol.sh .agents/lib/upstream-patrol.nix)
-
-# Captured first, since a failure inside a process substitution would go unseen and pass as no markers
-listed=$(cd "$repo" && jj file list) || die "jj file list failed in $repo"
-files=()
-while IFS= read -r f; do
-  [[ $f == *.nix || $f == *.sh ]] || continue
-  [[ " ${self_files[*]} " == *" $f "* ]] && continue
-  files+=("$f")
-done <<<"$listed"
+self_files='root:".agents/lib/upstream-patrol.sh" | root:".agents/lib/upstream-patrol.nix"'
 
 candidates=$run/candidates
-if [[ ${#files[@]} -gt 0 ]]; then
-  # grep exits 1 when nothing matches and 2 when it can't read a file
-  rc=0
-  (cd "$repo" && grep -HinE '#[[:space:]]*wait''ing:' -- "${files[@]}") >"$candidates" || rc=$?
-  [[ $rc -le 1 ]] || die "grep couldn't read the repo's files"
-else
-  : >"$candidates"
-fi
+jj -R "$repo" --ignore-working-copy file search -r "$commit" -n -p 'regex-i:#[[:space:]]*wait''ing:' \
+  "(root-glob:\"**/*.nix\" | root-glob:\"**/*.sh\") ~ ($self_files)" >"$candidates" ||
+  die "jj file search failed in $repo"
+jj -R "$repo" --ignore-working-copy file show -r "$commit" flake.lock >"$run/flake.lock" ||
+  die "can't read flake.lock at $target"
 
 where=() cond=() action=() status=() detail=()
 nix_queries=""
@@ -93,7 +90,7 @@ http_problem() {
 }
 
 # Root nixpkgs input, since flake.lock holds other inputs' nixpkgs nodes too
-lock_info=$(PATROL_JSON=$repo/flake.lock nix eval --impure --raw --expr '
+lock_info=$(PATROL_JSON=$run/flake.lock nix eval --impure --raw --expr '
   let
     l = builtins.fromJSON (builtins.readFile (builtins.getEnv "PATROL_JSON"));
     n = l.nodes.${l.nodes.root.inputs.nixpkgs};
