@@ -50,6 +50,7 @@
 
       # Packages from inputs
       inputs.hytale-launcher.packages.${pkgs.stdenv.hostPlatform.system}.default
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.ladybird
 
       # Programs
       bat
@@ -67,7 +68,6 @@
       fluxer-canary-bin
       glow
       halloy
-      ladybird
       magic-wormhole-rs
       mission-center
       scanmem
@@ -149,7 +149,7 @@
         layout = "scrolling";
         programs = [
           {
-            command = "Ladybird";
+            command = "ladybird";
             appId = "org.ladybird.Ladybird";
             maximize = true;
           }

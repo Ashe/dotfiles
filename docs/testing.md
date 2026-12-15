@@ -6,7 +6,7 @@ Test a change by evaluating every configuration it reaches and building every x8
 
 - Every configuration imports every module of its kind, so a module change means evaluating all NixOS or all home configurations and building the ones that enable it.
 - A host file reaches only that host. A `lib` change reaches everything.
-- No configuration uses `packages`, so a package change is tested by building it directly.
+- Only `ashe@tomoe` uses `packages` (ladybird), so a package change is tested by building it directly, plus that home when the package is ladybird.
 - `.agents/lib` reaches no configuration but still needs testing. Lint changed scripts with `nix run --inputs-from . nixpkgs#shellcheck -- -x <scripts>` from `.agents/lib`, so `source common.sh` resolves. Its `.nix` files are only loaded by the scripts, so test one by running a script that loads it, and format it like any Nix file. Then run what you changed, except that commands that switch, push, need sudo or change a remote host (such as `remote.sh <host> sync` and `remote.sh <host> build`) only run when the user asks. The rules for editing the scripts are comments in `common.sh`, and `AGENTS.md` says how to run them.
 
 ## Commands
@@ -33,7 +33,7 @@ An update touches every configuration, but building all of them mostly rebuilds 
 4. **This machine:** when it's about to be switched (full-update says so), build it during verification with `--build local`. The switch reuses the build, and a broken build is caught before `main` is pushed. Otherwise build it only when a signal points at it. A plain update pushes before it offers a switch, so a broken build for this machine could still reach origin then. The cache check makes that unlikely, and the switch builds before activating anything.
 5. **lab** is a home server, so be thorough before it switches. Read the release notes of its services that jump a major version or flag breaking changes, and check option changes in the modules it enables. If a risk still isn't settled, build it locally before pushing (`--build lab`, since lab is x86_64-linux), and record the risk so the switch can be held. The switch skill also builds lab on lab before every switch.
 6. **artemis** can't be built here, so eval and the cache check are as far as it goes. Name darwin-only risks in the report.
-7. **`packages`** (firebot) aren't used by any configuration, so they get eval and the cache check, and are built only when what they're built from changed in a way that looks risky, or when the user asks.
+7. **`packages`** other than ladybird (firebot, caddy-ca) aren't used by any configuration, so they get eval and the cache check, and are built only when what they're built from changed in a way that looks risky, or when the user asks. ladybird builds from source for `ashe@tomoe` whenever its input or nixpkgs moves, which takes a long time, and a new upstream commit can break its `--replace-fail` substitutions or dependency list, so build it with `ashe@tomoe` when either moved.
 8. **Report** what was built and why, what was only reasoned about, and any unsettled lab or darwin risks.
 
 ## Refactors that should change nothing
