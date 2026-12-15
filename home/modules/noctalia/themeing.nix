@@ -75,7 +75,11 @@
           enable = true;
           platformTheme = {
             name = "kde";
-            package = pkgs.kdePackages.plasma-integration;
+            # KIO's workers let the KDE file dialog list files in Qt apps outside KDE
+            package = [
+              pkgs.kdePackages.kio
+              pkgs.kdePackages.plasma-integration
+            ];
           };
 
           # Installed without overriding the style, so the platform theme picks Breeze from kdeglobals
