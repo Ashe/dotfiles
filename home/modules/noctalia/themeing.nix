@@ -71,22 +71,6 @@ in
         home.activation.kdeIconTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           run ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 --file kdeglobals --group Icons --key Theme Papirus-Dark
         '';
-
-        # Qt only reads kdeglobals colors through KDE's platform theme
-        qt = {
-          enable = true;
-          platformTheme = {
-            name = "kde";
-            # KIO's workers let the KDE file dialog list files in Qt apps outside KDE
-            package = [
-              pkgs.kdePackages.kio
-              pkgs.kdePackages.plasma-integration
-            ];
-          };
-
-          # Installed without overriding the style, so the platform theme picks Breeze from kdeglobals
-          style.package = pkgs.kdePackages.breeze;
-        };
       }
       (lib.mkIf config.wezterm.enable {
 

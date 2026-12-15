@@ -29,6 +29,22 @@ in
 
   config = lib.mkIf config.noctalia.enable {
 
+    # Qt apps join the desktop through KDE's platform theme, which reads kdeglobals colors and brings KDE's file dialog
+    qt = {
+      enable = true;
+      platformTheme = {
+        name = "kde";
+        # KIO's workers let the KDE file dialog list files in Qt apps outside KDE
+        package = [
+          pkgs.kdePackages.kio
+          pkgs.kdePackages.plasma-integration
+        ];
+      };
+
+      # Installed without overriding the style, so the platform theme picks Breeze from kdeglobals
+      style.package = pkgs.kdePackages.breeze;
+    };
+
     # Configure ~/.config/noctalia/config.toml
     # Anything changed in the settings window is saved separately and takes precedence
     programs.noctalia = {
