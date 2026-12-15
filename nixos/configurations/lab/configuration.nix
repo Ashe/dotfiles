@@ -37,6 +37,7 @@
     enable = true;
     caCertificate = ./caddy-ca.crt;
   };
+  changedetection.enable = true;
   cockpit.enable = true;
   crowdsec.enable = true;
   ddclient.porkbun.enable = true;
