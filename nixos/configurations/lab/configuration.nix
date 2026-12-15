@@ -131,6 +131,7 @@
   # Known NixOS issue, fix is unreliable - revisit later
   # https://tailscale.com/s/ethtool-config-udp-gro
   # https://github.com/NixOS/nixpkgs/issues/411980
+  # Waiting: NixOS/nixpkgs#411980, then revisit the UDP GRO warning
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.
