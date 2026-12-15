@@ -6,6 +6,7 @@
   arrstack = import ./arrstack;
   backups = import ./backups;
   caddy = import ./caddy;
+  changedetection = import ./changedetection;
   cockpit = import ./cockpit;
   cosmic = import ./cosmic;
   crowdsec = import ./crowdsec;

@@ -98,6 +98,7 @@
             "Victoria Metrics"
             "Zerobyte"
             "ntfy"
+            "changedetection.io"
             "Wireguard"
             "Byparr"
             "Byparr VPN"

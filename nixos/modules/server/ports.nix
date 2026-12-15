@@ -3,6 +3,7 @@
     web = 3000;
     dns = 53;
   };
+  changedetection = 5005;
   cockpit = 9090;
   forgejo = 3030;
   homepage = 3020;
