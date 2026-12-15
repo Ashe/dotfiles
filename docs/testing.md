@@ -11,6 +11,8 @@ Test a change by evaluating every configuration it reaches and building every x8
 
 ## Commands
 
+Run these in the checkout being tested, which for your own work is your workspace, as [agent workspaces](agent-workspaces.md) says.
+
 - Eval a host: `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
 - Eval a home: `nix eval '.#homeConfigurations."<name>".activationPackage.drvPath'`
 - Build a host: `nh os build . -H <host>`

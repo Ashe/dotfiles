@@ -7,7 +7,7 @@ description: Find out why a dotfiles configuration fails to evaluate, build or s
 
 Getting back to a working state is the only goal: no refactors, no cleanups, no unrelated improvements. Follow `AGENTS.md` and `docs/`.
 
-You may be handed a context block from another skill (what ran, the failing command, a log excerpt, the change id and the workspace path). Work in that workspace if one is given (`cd "$WS" && ...`, scripts with `-C "$WS"`). Scripts live in `.agents/lib/` of the checkout you started in (`$LIB`). Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
+You may be handed a context block from another skill (what ran, the failing command, a log excerpt, the change id and the workspace path). Work in that workspace if one is given, or in the one you're already working in (`cd "$WS" && ...`, scripts with `-C "$WS"`). If you have neither, or were given the main checkout `~/.dotfiles` itself, reproduce there, then make your own workspace for the fix as `docs/agent-workspaces.md` says, based on the change that fails (usually `--base default@-`). If the failure comes from uncommitted edits in `~/.dotfiles`' `@`, ask the user whether to fix them there instead, and if they say no, stop and report the cause. Scripts live in `.agents/lib/` of the checkout you started in (`$LIB`). Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
 
 ## Steps
 
@@ -18,4 +18,4 @@ You may be handed a context block from another skill (what ran, the failing comm
    - If no small fix exists (an upstream package is broken for everyone, for instance), stop and explain the options rather than forcing one.
 4. **Check it.** Run the narrow command again, then `$LIB/verify.sh -C <repo>` for the checks, and `$LIB/verify.sh -C <repo> --build <names>` for the outputs that failed and whatever the fix reaches, as `docs/testing.md` says. Use `--only` on the checks for a quick re-check, but run them without `--only` before handing back. Format touched Nix files with `nix run --inputs-from . nixpkgs#nixfmt -- <files>`.
 5. **Review:** the implementation gate from `docs/reviewing.md`. Skip it only when a calling skill says it reviews the whole stack itself.
-6. **Hand back** to the caller or the user: what broke, why, what changed, the change id, and what was verified.
+6. **Hand back** to the caller or the user: what broke, why, what changed, the change id, the workspace holding it, and what was verified. Keep a workspace you made when a caller will switch from it, and otherwise remove it and give the commands that bring the fix in, as `docs/agent-workspaces.md` says.

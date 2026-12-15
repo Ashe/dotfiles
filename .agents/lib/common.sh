@@ -170,7 +170,7 @@ with_build_lock() {
 # Sets main to the checkout that holds the git repo, which every workspace of it shares, so this needs a colocated repo
 main_of() {
   local git
-  git=$(cd "$1" && jj git root 2>/dev/null) || die "can't find the git repo behind $1"
+  git=$(cd "$1" && jj --ignore-working-copy git root 2>/dev/null) || die "can't find the git repo behind $1"
   [[ $git == */.git ]] || die "$git isn't a colocated .git folder, so there's no main checkout"
   # shellcheck disable=SC2034 # used by the scripts that source this
   main=${git%/.git}

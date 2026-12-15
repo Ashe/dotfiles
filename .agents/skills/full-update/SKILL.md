@@ -19,14 +19,15 @@ Ask in one go, with your harness's question tool and buttons where it has them. 
 - **Mode:** step by step (confirm between steps) or autonomous (stop only on a failure, to ask for a password, or when an unsettled risk for a remote host needs a decision after its build).
 - **Push** `main` to `origin` once verified: yes (default) or no. Remote hosts only deploy from origin's `main`, so if the user picks one and says no, ask again or drop the remote hosts.
 - **Summary** at the end: yes (default) or no.
+- **Dropped changes:** when this machine is a target, list the main checkout's unpushed changes that the switch would leave out. For an update that's `jj log -r '::default@ ~ ::main@origin ~ empty()'`, since it switches from a fresh workspace on origin's `main`, and for inputs none it's the list from the switch skill's step 1 against `$REPO`, which you pick now as that skill says. If there are any, ask whether to switch anyway, which drops them from this machine until a later switch includes them, or leave this machine out.
 
 ## 2. Run
 
 1. **Preview** (unless inputs is none): follow whats-new up to its summary, but skip its last question, since the answers are already in. In step mode, show the summary and ask "Continue" or "Stop".
 2. **Update** (unless inputs is none): follow update with the candidate lock, hashes, inputs, push answer, summary and the chosen machines, and with switching left to this skill.
-3. **Inputs none:** skip both. Run `.agents/lib/verify.sh` on the current checkout, then `verify.sh --build local` when this machine is a target. If a remote host is a target, check the checkout's `@-` with step 1 of the switch skill's Remote hosts, pushing only if the push answer is yes, and asking its question about deploying a newer `main@origin` even in autonomous mode. If that step stops, drop the remote hosts and say why.
-4. **Switch:** follow the switch skill for the chosen machines, from the update's workspace if there is one, handing it any unsettled risks for remote hosts and the commit step 3 settled on, if any, so it doesn't ask again. Passwords are asked right before each switch, even in autonomous mode.
-5. Clean up the update workspace as update describes, once switching is done.
+3. **Inputs none:** skip both. With the `$REPO` picked in step 1, run `.agents/lib/verify.sh -C "$REPO"`, then `verify.sh -C "$REPO" --build local` when this machine is a target. If a remote host is a target, check `$REPO`'s `@-` with step 1 of the switch skill's Remote hosts, pushing only if the push answer is yes, and asking its question about deploying a newer `main@origin` even in autonomous mode. If that step stops, drop the remote hosts and say why.
+4. **Switch:** follow the switch skill for the chosen machines, from the update's workspace if there is one and from step 3's `$REPO` otherwise, handing it any unsettled risks for remote hosts, the commit step 3 settled on and the dropped-changes answer, if any, so it doesn't ask again. Passwords are asked right before each switch, even in autonomous mode.
+5. Clean up the update workspace as update describes, once switching is done. Remove any workspace made in step 1 for the switch that's still there, also when the run stops early.
 
 In step mode, after each step give its short result and ask "Continue" or "Stop". In either mode, any failure stops the run, shows what failed, and offers fix with that context.
 

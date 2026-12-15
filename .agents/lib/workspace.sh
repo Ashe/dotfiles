@@ -56,9 +56,14 @@ case ${1:-} in
     # The folder name could belong to another workspace if one was renamed, so forget only the one that lives here
     root=$(jj -R "$main" --ignore-working-copy workspace root --name "$name" 2>/dev/null) || root=""
     [[ $root -ef $path ]] || finish 1 "workspace $name doesn't live at $path, so nothing was removed"
-    jj -R "$path" st >/dev/null || die "jj st failed in $path"
+    # update-stale keeps unsnapshotted edits only in a divergent copy the check below can't see, so the agent runs it
+    if ! err=$(jj -R "$path" st 2>&1 >/dev/null); then
+      [[ $err == *"working copy is stale"* ]] && finish 1 "$path is stale, so it stays: run jj workspace update-stale there and check its work is described"
+      die "jj st failed in $path"
+    fi
     # Work that isn't described yet would only survive as an anonymous change, so stop instead
-    leftover=$(jj -R "$path" log --no-graph -r 'mutable() & ::@ & description(exact:"") & ~empty()' -T 'change_id.short() ++ "\n"')
+    # Changes under another workspace's working copy, such as the user's unpushed ones, aren't this workspace's to describe
+    leftover=$(jj -R "$path" log --no-graph -r 'mutable() & (::@ ~ ::(working_copies() ~ @)) & description(exact:"") & ~empty()' -T 'change_id.short() ++ "\n"')
     [[ -z $leftover ]] || finish 1 "undescribed changes in $path, so it stays: $(paste -sd' ' <<<"$leftover")"
     jj -R "$main" --ignore-working-copy workspace forget "$name" || die "jj workspace forget $name failed"
     rm -rf -- "$path"
