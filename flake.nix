@@ -34,6 +34,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents.url = "github:numtide/llm-agents.nix";
+    ladybird = {
+      url = "github:LadybirdBrowser/ladybird";
+      flake = false;
+    };
 
     # Noctalia desktop: no nixpkgs follows so store paths match the binary caches,
     # and the shell and compositor track the 'cachix' branch, which only points at cached commits

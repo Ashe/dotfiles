@@ -6,5 +6,6 @@ in
   "x86_64-linux" = {
     firebot = pkgs."x86_64-linux".callPackage ./firebot { };
     caddy-ca = pkgs."x86_64-linux".callPackage ./caddy-ca { };
+    ladybird = pkgs."x86_64-linux".callPackage ./ladybird { src = inputs.ladybird; };
   };
 }

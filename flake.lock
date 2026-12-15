@@ -327,6 +327,22 @@
         "type": "github"
       }
     },
+    "ladybird": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797354232,
+        "narHash": "sha256-jAsDCaQZIYwrl9/Psyvv2oBPtQU0JylZNdhvwCL/d1g=",
+        "owner": "LadybirdBrowser",
+        "repo": "ladybird",
+        "rev": "ed6802720ab20be7e47c171e923943a1b479a239",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LadybirdBrowser",
+        "repo": "ladybird",
+        "type": "github"
+      }
+    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -600,6 +616,7 @@
         "home-manager": "home-manager",
         "hyperline": "hyperline",
         "hytale-launcher": "hytale-launcher",
+        "ladybird": "ladybird",
         "llm-agents": "llm-agents",
         "multiverse": "multiverse",
         "nixgl": "nixgl",
