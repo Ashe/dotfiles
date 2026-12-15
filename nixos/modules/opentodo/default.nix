@@ -46,6 +46,7 @@ in
     ];
 
     # OpenTodo isn't in nixpkgs, so run the upstream image and follow its 1.x releases
+    # Waiting: nixpkgs#opentodo, then use the package instead of the upstream image
     virtualisation.oci-containers.containers.opentodo = {
       image = "ghcr.io/opentodoapp/opentodo:1";
       ports = [ "127.0.0.1:${toString cfg.port}:8080" ];
