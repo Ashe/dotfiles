@@ -27,6 +27,7 @@
   obsidian.enable = true;
   opencode.enable = true;
   starship.enable = true;
+  streamlink.enable = true;
   t3code.enable = true;
   umbriel.enable = true;
   vlc.enable = true;
@@ -72,7 +73,6 @@
       mission-center
       scanmem
       sshfs
-      streamlink
       tray-tui
       tree
 
@@ -85,13 +85,6 @@
       EDITOR = "nvim";
       VISUAL = "nvim";
     };
-  };
-
-  multiverse = {
-    enable = true;
-    config.permittedInsecurePackages = [ "electron-25.9.0" ];
-    # Streamlink has been removed from nixpkgs so install the last version
-    pins.streamlink-twitch-gui-bin = "2.5.3";
   };
 
   # Configure nixpkgs

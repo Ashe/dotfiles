@@ -21,6 +21,7 @@
   (import ./obsidian)
   (import ./opencode)
   (import ./starship)
+  (import ./streamlink)
   (import ./t3code)
   (import ./umbriel)
   (import ./vlc)

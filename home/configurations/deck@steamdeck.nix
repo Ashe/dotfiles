@@ -16,6 +16,7 @@
   obs-studio.enable = true;
   obsidian.enable = true;
   starship.enable = true;
+  streamlink.enable = true;
   wezterm.enable = true;
   yazi.enable = true;
   zed.enable = true;
@@ -53,21 +54,11 @@
       magic-wormhole-rs
       nicotine-plus
       scanmem
-      streamlink
       tray-tui
 
       # Utilities
       xclip
     ];
-  };
-
-  # Install the last streamlink-twitch-gui release from nixpkgs history
-  multiverse = {
-    enable = true;
-    config.permittedInsecurePackages = [ "electron-25.9.0" ];
-
-    # Streamlink has been removed from nixpkgs so install the last version
-    pins.streamlink-twitch-gui-bin = "2.5.3";
   };
 
   # Configure nixpkgs
