@@ -52,6 +52,26 @@ in
     programs.noctalia.settings = {
       bar.default.dead_zone.actions = barActions;
       widget.clock.actions = barActions;
+
+      # The focused window's icon scrolls like the bar around it, and middle click closes that window
+      widget.active_window.actions = {
+        inherit (barActions)
+          scroll_up
+          scroll_down
+          scroll_left
+          scroll_right
+          ;
+        middle = "exec ${lib.getExe umbriel} msg window-close";
+      };
+
+      # A button at the very start of the bar opens the workspace overview, replacing the top-left hot corner
+      bar.default.start = lib.mkBefore [ "overview" ];
+      widget.overview = {
+        type = "custom_button";
+        glyph = "layout-grid";
+        tooltip = "Workspace overview";
+        actions.left = "exec ${lib.getExe umbriel} msg overview-toggle";
+      };
     };
 
     # Configure ~/.config/umbriel/config.toml
@@ -78,6 +98,9 @@ in
           0.75
           1.0
         ];
+
+        # The packaged config opens the overview from this corner, which the bar's overview button replaces
+        hot_corners.top_left.enabled = false;
 
         # Disable mouse acceleration, matching the old COSMIC setting
         input.mouse.accel_profile = "flat";
