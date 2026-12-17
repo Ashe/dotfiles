@@ -113,24 +113,140 @@ in
             "workspaces"
             "bar"
           ];
-          center = [ "clock" ];
+          center = [
+            "active_window"
+            "clock"
+          ];
           end = [
+            "privacy"
             "media"
             "weather"
             "tray"
+            "group:system-monitor"
             "notifications"
             "clipboard"
             "caffeine"
-            "nightlight"
-            "network"
-            "bluetooth"
-            "volume"
+            "group:display"
+            "group:connectivity"
+            "group:audio"
             "brightness"
             "battery"
             "control-center"
-            "wallhaven"
+            "wallpaper"
             "session"
           ];
+
+          # Accordions that collapse to their first widget and unfold leftwards after half a second of hovering, so a passing pointer doesn't open them
+          capsule_group =
+            map
+              (
+                group:
+                {
+                  enabled = true;
+                  accordion = true;
+                  accordion_direction = "start";
+                  accordion_delay_ms = 500;
+
+                  # No visible capsule behind the group
+                  fill = "surface_container";
+                  opacity = 0.0;
+                  padding = 0.0;
+                  border_width = 0.0;
+                }
+                // group
+              )
+              [
+                {
+                  id = "system-monitor";
+                  members = [
+                    "sysmon"
+                    "power_profile"
+                    "cpu"
+                    "Gpu_usage"
+                    "ram"
+                    "Disk_percentage"
+                    "temp"
+                  ];
+                }
+                {
+                  id = "display";
+                  members = [
+                    "nightlight"
+                    "theme_mode"
+                  ];
+                }
+                {
+                  id = "connectivity";
+                  members = [
+                    "network"
+                    "bluetooth"
+                    "network_rx"
+                    "network_tx"
+                  ];
+                }
+                {
+                  id = "audio";
+                  members = [
+                    "volume"
+                    "input_volume"
+                  ];
+                }
+              ];
+        };
+
+        # Focused app's icon beside the clock
+        widget.active_window = {
+          display = "icon_only";
+          min_length = 0;
+        };
+
+        # Microphone, camera and screen-sharing indicators, only while in use
+        widget.privacy.hide_inactive = true;
+
+        # Tray icons tucked behind a glyph until hovered
+        widget.tray = {
+          capsule = false;
+          glyph = "dots";
+          glyph_position = "after";
+          peek = true;
+        };
+
+        # The system monitor accordion shows CPU temperature while collapsed
+        widget.sysmon = {
+          stat = "cpu_temp";
+          show_value = false;
+        };
+        widget.Gpu_usage = {
+          type = "sysmon";
+          stat = "gpu_usage";
+        };
+        widget.Disk_percentage = {
+          type = "sysmon";
+          stat = "disk_used_pct";
+        };
+        widget.temp = {
+          visualization = "graph";
+          show_glyph = false;
+          show_value = false;
+          label_show_units = false;
+        };
+
+        # Network traffic as graphs in the connectivity accordion
+        widget.network_rx.visualization = "graph";
+        widget.network_tx.visualization = "graph";
+
+        # Shown while a player is open, paused or not, with scrolling setting that player's volume rather than skipping tracks
+        widget.media = {
+          title_scroll = "on_hover";
+          show_progress = true;
+          hide_when_no_media = true;
+
+          # Every wheel notch changes the volume, as Noctalia counts media commands like track skips and fires them once per gesture
+          scroll_repeat = "steps";
+          actions = {
+            scroll_up = "media volume-up";
+            scroll_down = "media volume-down";
+          };
         };
 
         # Umbriel companion widget
@@ -143,11 +259,9 @@ in
           show_workspace_name = true;
         };
 
-        # Wallpapers from the bar: pick or scroll through them, or right click to browse Wallhaven
-        widget.wallhaven = {
-          type = "noctalia/wallhaven:wallhaven";
+        # The built-in wallpaper button: pick or scroll through wallpapers, or right click to browse Wallhaven
+        widget.wallpaper = {
           actions = {
-            left = "panel-toggle wallpaper";
             right = "panel-toggle noctalia/wallhaven:browser";
             scroll_up = "wallpaper-previous";
             scroll_down = "wallpaper-next";
