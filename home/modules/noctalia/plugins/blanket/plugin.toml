@@ -1,0 +1,31 @@
+id = "dotfiles/blanket"
+name = "Blanket"
+version = "1.0.0"
+plugin_api = 43
+author = "dotfiles"
+license = "MIT"
+icon = "cloud-rain"
+description = "Bar button, panel and Control Center tile for the Blanket ambient sound app."
+dependencies = ["blanket"]
+
+[[service]]
+id = "state"
+entry = "service.luau"
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 380
+height = "content"
+max_height = 560
+placement = "attached"
+position = "auto"
+open_near_click = true
+
+[[shortcut]]
+id = "shortcut"
+entry = "shortcut.luau"

@@ -23,6 +23,7 @@ in
   imports = [
     inputs.noctalia.homeModules.default
     ./themeing.nix
+    ./plugins
   ];
 
   options.noctalia.enable = lib.mkEnableOption "noctalia";
@@ -63,37 +64,6 @@ in
           window_switcher.mru = true;
         };
 
-        plugins.enabled = [
-
-          # Official Umbriel integration: layout and submap widget, layout picker panel
-          "noctalia/umbriel-companion"
-
-          # Browse and apply wallpapers from wallhaven.cc, with its API key kept out of the world-readable store and in the settings window
-          "noctalia/wallhaven"
-        ];
-
-        # Setting this replaces the built-in list, so the official and community sources are repeated
-        plugins.source =
-          map
-            (source: {
-              kind = "git";
-              inherit (source) name location;
-            })
-            [
-              {
-                name = "official";
-                location = "https://github.com/noctalia-dev/official-plugins";
-              }
-              {
-                name = "community";
-                location = "https://github.com/noctalia-dev/community-plugins";
-              }
-              {
-                name = "luvcie-plugins";
-                location = "https://github.com/luvcie/deskwidgets";
-              }
-            ];
-
         # Full-width bar with square corners
         bar.default = {
           radius = 0;
@@ -120,6 +90,10 @@ in
           end = [
             "privacy"
             "media"
+          ]
+          # Blanket's ambient sound button, next to the media it stays separate from
+          ++ lib.optional config.blanket.enable "blanket"
+          ++ [
             "weather"
             "tray"
             "group:system-monitor"
