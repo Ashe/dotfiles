@@ -23,6 +23,7 @@
   (import ./starship)
   (import ./t3code)
   (import ./umbriel)
+  (import ./vlc)
   (import ./vs-code)
   (import ./wallpaper-engine)
   (import ./wezterm)

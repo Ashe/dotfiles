@@ -29,6 +29,7 @@
   starship.enable = true;
   t3code.enable = true;
   umbriel.enable = true;
+  vlc.enable = true;
   wezterm.enable = true;
   yazi.enable = true;
   zed.enable = true;
@@ -74,7 +75,6 @@
       streamlink
       tray-tui
       tree
-      vlc
 
       # Utilities
       xclip
