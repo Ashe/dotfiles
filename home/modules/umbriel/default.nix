@@ -61,6 +61,8 @@ in
           scroll_left
           scroll_right
           ;
+        # Right click toggles maximise, like Mod+M
+        right = "exec ${lib.getExe umbriel} msg window-toggle-maximize";
         middle = "exec ${lib.getExe umbriel} msg window-close";
       };
 
