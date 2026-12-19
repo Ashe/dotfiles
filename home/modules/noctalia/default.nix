@@ -79,9 +79,9 @@ in
           };
 
           start = [
+            "bar"
             "launcher"
             "workspaces"
-            "bar"
           ];
           center = [
             "active_window"
@@ -90,16 +90,16 @@ in
           end = [
             "privacy"
             "media"
-          ]
-          # Blanket's ambient sound button, next to the media it stays separate from
-          ++ lib.optional config.blanket.enable "blanket"
-          ++ [
             "weather"
             "tray"
             "group:system-monitor"
             "notifications"
             "clipboard"
             "caffeine"
+          ]
+          # Blanket's ambient sound button, among the toggles
+          ++ lib.optional config.blanket.enable "blanket"
+          ++ [
             "group:display"
             "group:connectivity"
             "group:audio"
@@ -229,8 +229,8 @@ in
           anchor = true;
           enable_scroll = false;
           scroll_cycles_layout = false;
-          show_layout_name = true;
-          show_workspace_name = true;
+          show_layout_name = false;
+          show_workspace_name = false;
         };
 
         # The built-in wallpaper button: pick or scroll through wallpapers, or right click to browse Wallhaven
