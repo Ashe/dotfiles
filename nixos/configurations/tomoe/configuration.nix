@@ -13,6 +13,28 @@
   noctalia.enable = true;
   steam.enable = true;
 
+  # Review the dotfiles' pull requests on lab's Forgejo through T3 Code
+  mira = {
+    enable = true;
+    user = "ashe";
+    forgejo.url = "https://forge.lab";
+    allowedSources = [ "192.168.1.83" ];
+
+    # Sonnet reviews, Haiku is enough for indexing, and the other Claude models step in on usage limits
+    settings.llm = {
+      model = "claudeAgent::claude-sonnet-5-5";
+      routing.indexing = {
+        provider = "claudeAgent";
+        model = "claude-haiku-5-5";
+        reasoning_effort = "low";
+      };
+      fallback.targets = [
+        "claudeAgent::claude-opus-5-5"
+        "claudeAgent::claude-haiku-5-5"
+      ];
+    };
+  };
+
   ##################
   # Configurations #
   ##################

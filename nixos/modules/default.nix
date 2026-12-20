@@ -19,6 +19,7 @@
   jellyfin = import ./jellyfin;
   kavita = import ./kavita;
   mealie = import ./mealie;
+  mira = import ./mira;
   mullvad = import ./mullvad;
   noctalia = import ./noctalia;
   ntfy = import ./ntfy;

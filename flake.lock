@@ -386,6 +386,22 @@
         "type": "github"
       }
     },
+    "mira-t3": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797394862,
+        "narHash": "sha256-O3pT3sfKYZvvy+vxb4CsRPwfzHfk5vWvIXjHRrREhIk=",
+        "owner": "luvcie",
+        "repo": "mira-t3",
+        "rev": "de7726647cb35f1aa7c8ca937738a531debfc545",
+        "type": "github"
+      },
+      "original": {
+        "owner": "luvcie",
+        "repo": "mira-t3",
+        "type": "github"
+      }
+    },
     "multiverse": {
       "locked": {
         "lastModified": 1797341177,
@@ -618,6 +634,7 @@
         "hytale-launcher": "hytale-launcher",
         "ladybird": "ladybird",
         "llm-agents": "llm-agents",
+        "mira-t3": "mira-t3",
         "multiverse": "multiverse",
         "nixgl": "nixgl",
         "nixpkgs": "nixpkgs_3",

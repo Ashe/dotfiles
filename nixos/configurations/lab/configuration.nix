@@ -57,6 +57,9 @@
   # Configurations #
   ##################
 
+  # Let Forgejo webhooks reach Mira on tomoe as well as the internet
+  services.forgejo.settings.webhook.ALLOWED_HOST_LIST = "external,192.168.1.120";
+
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
