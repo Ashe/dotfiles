@@ -73,6 +73,7 @@
       mission-center
       scanmem
       sshfs
+      tea
       tray-tui
       tree
 
