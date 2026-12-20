@@ -33,6 +33,17 @@
         "claudeAgent::claude-haiku-5-5"
       ];
     };
+
+    # Approve and merge clean 5/5 reviews of ashe's own PRs, since there's no CI to gate anyone else's
+    settings.auto_merge = {
+      enabled = true;
+      platforms = [ "forgejo" ];
+      repos = [ "forgejo:ashe/dotfiles" ];
+      allowed_authors = [ "forgejo:ashe" ];
+      approve = true;
+      merge = true;
+      require_ci_success = false;
+    };
   };
 
   ##################
