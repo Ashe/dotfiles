@@ -127,6 +127,9 @@ in
       };
     };
 
+    # Mira can't look up repo permissions without being a repo admin, so trust its own user's commands
+    mira.settings.commands.allowed_users = lib.mkDefault [ cfg.user ];
+
     systemd.user.services.mira = {
       description = "Mira PR reviewer, while T3 Code is open";
       wantedBy = [ "default.target" ];
