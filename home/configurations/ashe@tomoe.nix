@@ -68,13 +68,13 @@
       })
       fluxer-canary-bin
       gh
+      gitea-cli
       glow
       halloy
       magic-wormhole-rs
       mission-center
       scanmem
       sshfs
-      tea
       tray-tui
       tree
 
