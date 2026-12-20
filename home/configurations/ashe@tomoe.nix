@@ -67,6 +67,7 @@
         });
       })
       fluxer-canary-bin
+      gh
       glow
       halloy
       magic-wormhole-rs
