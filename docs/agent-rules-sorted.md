@@ -35,29 +35,29 @@ Hooks and permission rules are per harness, so each one is written for every har
 | Conformance gate, review rounds, finding outcomes | Remove | Done: the review loop and `docs/reviewing.md` are gone. Mira reviews code on the pull request |
 | Agents don't review code, Mira reviews every pull request | Keep | One line |
 | Standing permission to start reviewer agents | Skill | Done: part of the plan-review skill |
-| Change the repo only in your own jj workspace | Permission, Skill, Keep | Ask before edits under `~/.dotfiles/`. Workspace lifecycle becomes a personal skill (agents home module) backed by `workspace.sh` here. Keep the judgment of when the user means work in `~/.dotfiles` itself |
-| Clean up workspaces and branches when the work is done | Hook, Skill | New: after its push the agent forgets its workspace, deletes the folder and forgets any local bookmark it made, and Forgejo deletes the pushed branch on merge, so `jj st` shows only `main` and maybe `dev`. A Stop hook lists leftover `~/.dotfiles-*` workspaces and bookmarks other than `main` and `dev` |
-| jj first, never `git commit`, `git add`, `git checkout`, `git stash`, `git worktree add` | Permission | Deny those, allow read-only `git` and the pull request push |
-| Pass `-m` or `-u` so jj never opens an editor | Hook, Stub | Set `JJ_EDITOR` to fail in agent shells, or refuse `jj describe`, `jj commit` and `jj squash` without them. Stub: pass `-m` or `-u` to jj |
-| Snapshot with `jj st` before any `nix` or `nh` command | Hook, Stub | Run `jj st` in the command's checkout before every `nix` or `nh` call. Stub: run `jj st` before `nix` or `nh` |
+| Change the repo only in your own jj workspace | Permission, Skill, Keep | Done: the personal workspace skill (agents home module), with `workspace.sh` and the rest of `docs/agent-workspaces.md` kept here. Keep the judgment of when the user means work in `~/.dotfiles` itself. The permission to ask before edits under `~/.dotfiles/` waits on Ashe |
+| Clean up workspaces and branches when the work is done | Hook, Skill | Done: the workspace and pull-request skills remove the workspace and forget bookmarks once the pull request merges, and the agents module's Stop hook tells the user about workspaces with no work of their own that sat idle for an hour and bookmarks other than `main` and `dev` (`agents.tidy`) |
+| jj first, never `git commit`, `git add`, `git checkout`, `git stash`, `git worktree add` | Permission | Done: personal, so the agents module's hook refuses mutating git in jj repos and the workspace skill says to use jj. Dropped from `AGENTS.md` |
+| Pass `-m` or `-u` so jj never opens an editor | Hook, Stub | Done: the agents module's hook refuses `jj describe`, `jj commit` and `jj split` without `-m`, `jj squash` without `-m` or `-u`, `jj split` without files, `-i`, `--editor`, `--tool`, `jj diffedit`, `jj resolve` and `jj config edit`. The workspace skill holds the stub |
+| Snapshot with `jj st` before any `nix` or `nh` command | Hook, Stub | Done: the agents module's hook snapshots before `nix` and `nh`, and `AGENTS.md` only says to add new files before evaluating, building or switching |
 | Hand back a few concise changes, one per logical piece | Keep | Splitting is judgment |
 | Changes reach `main` only through pull requests, never push to `main`, merge, move bookmarks or use `--ignore-immutable` | Permission | Deny pushes to `main`, `jj bookmark set main`, `jj bookmark move main` and `--ignore-immutable`. Allow pushing the agent's own branches and `refs/for/main` |
-| Pull request recipe (`git push origin <change>:refs/for/main -o topic=…`) | Skill | Personal, agents home module, and it ends with the workspace cleanup above |
+| Pull request recipe (`git push origin <change>:refs/for/main -o topic=…`) | Skill | Done: the personal pull-request skill, which iterates until Mira scores 5/5 and the pull request merges, then hands over to the workspace cleanup. `AGENTS.md` keeps the Forgejo facts |
 | Where a skill says to push `main`, open a pull request instead | Remove | Relic of the old push flow. Fix full-update and the switch skill's remote hosts step instead |
-| `jj git fetch` is always fine | Permission | Allow it |
+| `jj git fetch` is always fine | Permission | Done: said in the workspace skill |
 | Commit message format, Affected bullet, no attribution | Hook, Keep | A hook checks `<area>: <Verb> <thing>`, no full stop, `-` bullets and no `Co-Authored-By` or `Generated with`, and harness attribution settings are turned off. Keep choosing the area and when Affected applies |
 | Never switch unasked | Permission, Skill | Ask before `nh os switch`, `nh home switch`, `nixos-rebuild`, `switch-to-configuration` and `remote.sh` sync, build and switch. The switch skill (dotfiles-only) learns about a `dev` branch that integrates ready pull requests |
-| Secrets the user types: delete the file in the same command, never print or copy them | Skill | Personal, agents home module |
+| Secrets the user types: delete the file in the same command, never print or copy them | Skill | Done: the personal typed-secrets skill |
 | Update `flake.lock` or add inputs only when asked | Permission, Skill | Ask before `nix flake update`, `nix flake lock` and edits to `flake.lock`. The update and full-update skills already hold the procedure |
 | Ask before patching or overriding a package | Keep | What counts as a patch or override is judgment |
 | Comments you write | Keep, Hook | Keep "say why, or write none" and "leave existing comments alone". A hook flags added comments with a semicolon or trailing full stop |
 | Waiting markers | Keep, Skill | Keep when to add one. The format already lives in upstream-patrol |
-| Format touched Nix files with nixfmt, unless they were unformatted before | Hook, Stub | After an edit to a `.nix` file, run nixfmt only if the file passed `nixfmt --check` at `@-`. Stub: nixfmt the Nix files you touch unless they were unformatted before |
+| Format touched Nix files with nixfmt, unless they were unformatted before | Hook, Stub | Done: the agents module formats `.nix` files on edit in Claude Code, opencode and Codex, and `AGENTS.md` asks agents to format before opening a pull request |
 | No hard-wrapped Markdown | Hook, Stub | Warn on consecutive prose lines in an edited `.md` file, never block. Stub: one line per paragraph or list item |
 | Reproduce a broken eval, build or switch first | Skill | The fix skill already starts by reproducing |
 
 ## Follow-ups this implies
 
-- Rewrite `docs/agent-workspaces.md` into the workspace skill: the agent removes its own workspace after pushing, rather than its creator after sign-off.
+- Done: `docs/agent-workspaces.md` became the personal workspace skill, keeping only what's specific to this repo, and the agent removes its own workspace once its pull request merges.
 - Fix full-update and the switch skill, which still push `main`, and teach the switch skill about `dev`.
 - Add the standard-tools rule to `common.sh`'s header, and only then drop it from `AGENTS.md`.
