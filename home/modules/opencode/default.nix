@@ -16,11 +16,9 @@
       enable = true;
       package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
       settings = builtins.fromJSON (builtins.readFile ./settings.json);
-      context = builtins.readFile ./context.md;
 
       # Formatters, matching the neovim conform set
       extraPackages = with pkgs; [
-        nixfmt # Nix
         rustfmt # Rust
         clang-tools # C/C++ (clang-format)
         fourmolu # Haskell
