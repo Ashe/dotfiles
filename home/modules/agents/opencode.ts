@@ -5,13 +5,20 @@ import { isAbsolute, join } from "node:path"
 const hook = "@hook@"
 
 // agents-hook maps its internal codes to these exits: 0 allows, 1 warns and 2 blocks
-function run(args: string[]): Promise<{ code: number; message: string }> {
+function run(args: string[]): Promise<{ code: number; message: string; output: string }> {
   return new Promise((resolve) => {
-    execFile(hook, args, { maxBuffer: 1 << 24 }, (error: any, _stdout: string, stderr: string) => {
+    execFile(hook, args, { maxBuffer: 1 << 24 }, (error: any, stdout: string, stderr: string) => {
       const code = !error ? 0 : typeof error.code === "number" ? error.code : 1
-      resolve({ code, message: String(stderr).trim() })
+      resolve({ code, message: String(stderr).trim(), output: String(stdout).trim() })
     })
   })
+}
+
+// A tool result's content as opencode builds it for the model, from either content or output
+function parts(result: any): any[] {
+  if (typeof result.content === "string") return [{ type: "text", text: result.content }]
+  if (Array.isArray(result.content) && result.content.length > 0) return [...result.content]
+  return [{ type: "text", text: typeof result.output === "string" ? result.output : JSON.stringify(result.output) ?? "" }]
 }
 
 export default {
@@ -20,6 +27,8 @@ export default {
     const cwd: string = ctx.location.directory
     const edits = new Map<string, string[]>()
     const sentBack = new Set<string>()
+    // A nudge waits for the session's next completed tool call, so a denied or failed call doesn't lose it
+    const nudges = new Map<string, string>()
 
     // Shell commands are checked whole here, since the permission check splits compound commands
     await ctx.tool.hook("execute.before", async (event: any) => {
@@ -30,6 +39,8 @@ export default {
       const dir = typeof workdir === "string" ? (isAbsolute(workdir) ? workdir : join(cwd, workdir)) : cwd
       const result = await run(["bash", dir, command])
       if (result.code === 2) throw new Error(result.message)
+      const nudge = await run(["nudge-bash", event.sessionID, dir, command])
+      if (nudge.output) nudges.set(event.sessionID, nudge.output)
     })
 
     // Edits and reads are refused in the permission check, which sees every path a tool touches
@@ -46,6 +57,13 @@ export default {
           }
         }
         for (const path of resources) await run(["watch", event.sessionID, cwd, path])
+        for (const path of resources) {
+          const nudge = await run(["nudge-edit", event.sessionID, cwd, path])
+          if (nudge.output) {
+            nudges.set(event.sessionID, nudge.output)
+            break
+          }
+        }
         if (id) edits.set(id, resources)
         return
       }
@@ -63,6 +81,11 @@ export default {
 
     // Format edited files once the edit has landed
     await ctx.tool.hook("execute.after", async (event: any) => {
+      const nudge = nudges.get(event.sessionID)
+      if (nudge && event.status === "completed") {
+        nudges.delete(event.sessionID)
+        event.result = { ...event.result, content: [...parts(event.result), { type: "text", text: nudge }] }
+      }
       const paths = edits.get(event.id)
       if (!paths) return
       edits.delete(event.id)

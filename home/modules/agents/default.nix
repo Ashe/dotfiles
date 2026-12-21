@@ -37,6 +37,7 @@ let
     runtimeEnv = {
       AGENTS_HOOK_SPLIT = "${./split.awk}";
       AGENTS_HOOK_CHECK_REPOS = lib.concatStringsSep "\n" cfg.checkRepos;
+      AGENTS_HOOK_NUDGE_REPOS = lib.concatStringsSep "\n" cfg.nudge.repos;
       AGENTS_HOOK_PROTECTED_BRANCHES = lib.concatStringsSep "\n" (
         lib.concatLists (
           lib.mapAttrsToList (repo: map (branch: "${repo}\t${branch}")) cfg.protectedBranches
@@ -137,6 +138,12 @@ in
         "${config.home.homeDirectory}/.dotfiles-*"
       ];
       description = "Repos, as shell globs, whose .agents/check the Stop hook runs after a session edited them";
+    };
+    nudge.repos = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = cfg.checkRepos;
+      defaultText = lib.literalExpression "config.agents.checkRepos";
+      description = "Repos, as shell globs, where a session's first change points the agent at the change skill and the repo's CONTRIBUTING.md";
     };
     protectedBranches = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);

@@ -6,7 +6,7 @@ block=3
 warn=4
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude | codex" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | watch <session> <cwd> <file> | nudge-edit <session> <cwd> <file> | nudge-bash <session> <cwd> <command> | stop <session> <again> [<cwd>] | claude | codex" >&2
   exit 1
 }
 
@@ -312,13 +312,15 @@ scan_words() {
   program=${raw##*/}
   args=("${words[@]:1}")
 
-  path_words
-  for word in "${checked[@]}" "${targets[@]}"; do
-    if secret_word "$word"; then
-      secret+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
-      break
-    fi
-  done
+  if [[ ${changes_only:-} != true ]]; then
+    path_words
+    for word in "${checked[@]}" "${targets[@]}"; do
+      if secret_word "$word"; then
+        secret+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
+        break
+      fi
+    done
+  fi
 
   # Programs that change the files they're given
   case $program in
@@ -349,6 +351,15 @@ scan_words() {
       done
       ;;
   esac
+
+  # Looking for changes only needs the commands that move into a folder or run others
+  if [[ ${changes_only:-} == true ]]; then
+    record_changes
+    case $program in
+      cd | pushd | bash | sh | zsh | dash | ksh | eval) ;;
+      *) return 0 ;;
+    esac
+  fi
   if [[ $remote == false ]]; then
     for word in "${targets[@]}"; do
       path=$(resolve "$word" "$dir") || continue
@@ -407,6 +418,28 @@ scan_words() {
     eval) nested_commands "$remote" "${args[*]}" ;;
     ssh) ssh_command ;;
     grep | egrep | rg | ag) search_command ;;
+  esac
+  return 0
+}
+
+# Note the paths a local command changes, for the first-change nudge
+record_changes() {
+  local word path sub=""
+  [[ $remote == false ]] || return 0
+  for word in "${targets[@]}"; do
+    path=$(resolve "$word" "$dir") || continue
+    changes+=("$path")
+  done
+  for word in "${args[@]}"; do
+    if [[ $word != -* ]]; then
+      sub=$word
+      break
+    fi
+  done
+  # Discarding work changes files without naming them
+  case $program:$sub in
+    jj:abandon | jj:restore | git:restore) changes+=("$dir") ;;
+    git:checkout) [[ " ${args[*]} " != *" -- "* ]] || changes+=("$dir") ;;
   esac
   return 0
 }
@@ -1168,6 +1201,58 @@ check_stop() {
   return "$result"
 }
 
+# Print, once per session, a pointer to how the user likes changes made, when a path is in a repo the module lists
+nudge_path() {
+  local session=$1 root pattern state shown guide listed=false
+  root=$(find_root "$2") || return 1
+  while IFS= read -r pattern; do
+    [[ -n $pattern ]] || continue
+    # shellcheck disable=SC2254 # the patterns are globs
+    case $root in $pattern) listed=true ;; esac
+  done <<<"${AGENTS_HOOK_NUDGE_REPOS:-}"
+  $listed || return 1
+  state=$(state_file "$session") || return 1
+  # Creating the marker fails when it exists, so parallel tool calls nudge once
+  (set -C && : >"$state.nudged") 2>/dev/null || return 1
+
+  shown=${root/#"$HOME"/\~}
+  guide="The change skill holds the user's definition of done for changing code, so read it"
+  if [[ -f $root/CONTRIBUTING.md ]]; then
+    guide="The change skill holds the user's definition of done for changing code, and $shown/CONTRIBUTING.md says how this repo takes changes, so read both"
+  fi
+  echo "This session has started changing files in $shown. $guide before going further. If other sessions use this checkout too, keep your work separate from theirs, starting with this first change, unless the user said otherwise."
+}
+
+# Print the first-change nudge for a file an edit tool is about to change
+nudge_edit() {
+  local session=$1 file=$3
+  [[ $file == /* ]] || file=$2/$file
+  file=$(realpath -m -- "$file") || return 0
+  nudge_path "$session" "$file" || true
+}
+
+# Print the first-change nudge for a shell command that changes files, which detection needn't catch every time
+nudge_bash() {
+  local session=$1 cwd=$2 cmd=$3 state path changes_only=true
+  local -a changes=() snapshot=() blocked=() secret=() protected=() editor=()
+  state=$(state_file "$session") || return 0
+  [[ ! -e $state.nudged ]] || return 0
+  grep -qE '(^|[^[:alnum:]_.-])(rm|rmdir|unlink|shred|truncate|touch|tee|chmod|chown|chgrp|mv|mkdir|cp|install|ln|rsync|sed|perl|dd|jj|git)([^[:alnum:]_.-]|$)|>' <<<"$cmd" || return 0
+  declare -gA vars=([HOME]=$HOME)
+  scan_commands "$cwd" false 0 "$cmd"
+  for path in "${changes[@]}"; do
+    if nudge_path "$session" "$path"; then
+      return 0
+    fi
+  done
+  return 0
+}
+
+# Add context for the model to a PreToolUse call without deciding it, so the user's permission rules still apply
+context() {
+  [[ -z $1 ]] || jq -n --arg context "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $context}}'
+}
+
 # Run a PreToolUse check, keeping its stdout from the harness, which reads stdout as JSON
 pre() {
   local reason rc=0
@@ -1179,24 +1264,28 @@ pre() {
 
 # Claude Code: read the hook JSON and pass the exit code through
 claude() {
-  local input event tool cwd session value rc=0
+  local input event tool cwd session agent value rc=0
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
   tool=$(jq -r '.tool_name // ""' <<<"$input")
   cwd=$(jq -r '.cwd // ""' <<<"$input")
   session=$(jq -r '.session_id // ""' <<<"$input")
+  # Subagents share the session id but not its context, so each gets its own nudge
+  agent=$(jq -r '.agent_id // ""' <<<"$input")
   [[ -n $cwd ]] || cwd=$PWD
   case $event:$tool in
     PreToolUse:Bash | PreToolUse:Monitor)
       value=$(jq -r '.tool_input.command // ""' <<<"$input")
       [[ -n $value ]] || return 0
       pre check_bash "$cwd" "$value"
+      context "$(nudge_bash "$session${agent:+.$agent}" "$cwd" "$value")"
       ;;
     PreToolUse:Edit | PreToolUse:MultiEdit | PreToolUse:Write | PreToolUse:NotebookEdit)
       value=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$input")
       [[ -n $value ]] || return 0
       pre check_write "$cwd" "$value"
       watch_edit "$session" "$cwd" "$value"
+      context "$(nudge_edit "$session${agent:+.$agent}" "$cwd" "$value")"
       ;;
     PreToolUse:Read | PreToolUse:Grep)
       value=$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")
@@ -1238,7 +1327,7 @@ patch_files() {
 
 # Codex: read the hook JSON, which follows Claude Code's, where shell commands and apply_patch bodies arrive as tool_input.command
 codex() {
-  local input event tool cwd session value file rc=0
+  local input event tool cwd session value file nudge="" rc=0
   local -a files=()
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
@@ -1252,6 +1341,7 @@ codex() {
     PreToolUse:Bash)
       [[ -n $value ]] || return 0
       pre check_bash "$cwd" "$value"
+      context "$(nudge_bash "$session" "$cwd" "$value")"
       ;;
     PreToolUse:apply_patch)
       for file in "${files[@]}"; do
@@ -1259,7 +1349,9 @@ codex() {
       done
       for file in "${files[@]}"; do
         watch_edit "$session" "$cwd" "$file"
+        [[ -n $nudge ]] || nudge=$(nudge_edit "$session" "$cwd" "$file")
       done
+      context "$nudge"
       ;;
     PostToolUse:apply_patch)
       for file in "${files[@]}"; do
@@ -1281,7 +1373,7 @@ codex() {
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | read:3 | watch:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
+  bash:3 | edit:3 | write:3 | read:3 | watch:4 | nudge-edit:4 | nudge-bash:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1295,6 +1387,8 @@ set +e
     write) check_write "$2" "$3" ;;
     read) check_read "$2" "$3" ;;
     watch) watch_edit "$2" "$3" "$4" ;;
+    nudge-edit) nudge_edit "$2" "$3" "$4" ;;
+    nudge-bash) nudge_bash "$2" "$3" "$4" ;;
     stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
     claude) claude ;;
     codex) codex ;;
