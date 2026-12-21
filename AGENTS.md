@@ -19,4 +19,3 @@ Before you change files here, read [CONTRIBUTING.md](CONTRIBUTING.md). It covers
 - Building is always fine, but switching, any other `nh` subcommand than `build`, `nixos-rebuild`, activation, changes to a remote host such as `lab`, and updating `flake.lock` or adding inputs happen only when Ashe asks, in words or by running a skill.
 - Ask before adding or extending a patch or override on any package, wrappers included. Running a skill such as fix or update isn't permission to patch.
 - Only Ashe edits secrets files: ask her to add a key.
-- Changes reach `main` only through pull requests on `origin`, as [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests) says.

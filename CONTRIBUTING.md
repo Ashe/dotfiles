@@ -11,13 +11,13 @@ How changes to these dotfiles are made, tested and merged, for Ashe and the agen
 
 - Test every change as the [testing skill](.agents/skills/testing/SKILL.md) says before handing it back. Its [What a change reaches](.agents/skills/testing/SKILL.md#what-a-change-reaches) section says what to evaluate and build for each kind of file.
 - Add all new files before evaluating, building or switching, since flakes only see what git tracks. With jj, `jj st` does that.
-- `.agents/check` is the quick check the agents module runs after a turn that edited the repo. It never builds, so it doesn't replace the testing skill.
+- `.agents/check` is the quick check the agents module runs after a turn that edited the repo. It never builds a configuration, so it doesn't replace the testing skill.
 
 ## Style
 
 - Format the Nix files you touch with `nix run --inputs-from . nixpkgs#nixfmt -- <files>` before opening a pull request, unless they already failed `nixfmt --check` before your change.
 - Comments say why rather than what, in one line with no semicolons and no trailing full stop, or don't exist. Short labels above blocks (`# Configure ghostty`) and waiting markers are the exceptions. Leave existing comments alone.
-- When a workaround, pin, patch or local package has a checkable end, add a `# Waiting:` marker as the [upstream-patrol skill](.agents/skills/upstream-patrol/SKILL.md) describes, so the daily patrol notices when it can go.
+- When a workaround, pin, patch or local package has a checkable end, add a `# Waiting:` marker as the [upstream-patrol skill](.agents/skills/upstream-patrol/SKILL.md) describes, so the patrol notices when it can go.
 - Write Markdown with one line per paragraph or list item.
 
 ## Commits

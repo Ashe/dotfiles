@@ -21,15 +21,12 @@ Run these in the checkout being tested, which for your own work is your workspac
 
 - Eval a host: `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
 - Eval a home: `nix eval '.#homeConfigurations."<name>".activationPackage.drvPath'`
-- Build a host: `nh os build . -H <host>`
-- Build a home: `nh home build . -c <name>`
-- Build a package: `nix build .#<pkg> --no-link`
-- Quick check: `.agents/check` checks the descriptions of the changes since `--from` (by default where `@` forked from `trunk()`) against the commit message rule, leaving out changes already on `trunk()`, merges and empty undescribed changes, and when files changed it evaluates every output and runs `nixfmt --check` on the changed Nix files. The agents module's Stop hook runs it after a turn that edited the repo. It never builds, so it doesn't replace the builds above.
+- Build hosts, homes and packages: `.agents/lib/verify.sh --build <names>` only evaluates and builds those, one at a time under the shared build lock, so use it rather than `nh … build` or `nix build`. Names are comma-separated outputs, `local` (this machine's) or `all` (every output for this machine's system). Add `--list` to print the names it would build and stop. Naming artemis just notes that it was skipped.
+- Quick check: `.agents/check` checks the descriptions of the changes since `--from` (by default where `@` forked from `trunk()`) against the commit message rule, leaving out changes already on `trunk()`, merges and empty undescribed changes, and when files changed it evaluates every output and runs `nixfmt --check` on the changed Nix files. The agents module's Stop hook runs it after a turn that edited the repo. It never builds a configuration, so it doesn't replace the builds above.
 - Checks: `.agents/lib/verify.sh` runs `nix flake check`, evaluates every configuration and lists what would build locally, without building anything.
 - Long test matrices: put them in a script file in your scratch directory and run the file, so the commands the user sees stay readable.
-- Builds: `.agents/lib/verify.sh --build <names>` only evaluates and builds those. Names are comma-separated outputs, `local` (this machine's) or `all` (every output for this machine's system). Add `--list` to print the names it would build and stop. Naming artemis just notes that it was skipped.
 
-`artemis` is aarch64-darwin, so eval it but don't build it. nh's package diff compares against this machine, so it only means something for `tomoe` and `ashe@tomoe`. Run only one system or home build at a time to keep memory free, even across workspaces.
+`artemis` is aarch64-darwin, so eval it but don't build it. The package diff in a build's log compares against this machine, so `verify.sh` only writes it for `tomoe` and `ashe@tomoe`. Builds run one at a time to keep memory free, even across workspaces, which `verify.sh` sees to.
 
 Warnings that were already there aren't failures, so compare the output before and after the change.
 

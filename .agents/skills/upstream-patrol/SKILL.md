@@ -1,11 +1,11 @@
 ---
 name: upstream-patrol
-description: Check the dotfiles' waiting markers, comments saying a workaround waits on something upstream (a nixpkgs package or version, a GitHub issue or PR, a release, a date), and report which waits are over and what to do about them. Read-only. Use when the user runs it, on its daily schedule, or when asked whether a workaround or pin is still needed. Also holds the marker format agents follow when writing markers.
+description: Check the dotfiles' waiting markers, comments saying a workaround waits on something upstream (a nixpkgs package or version, a GitHub issue or PR, a release, a date), and report which waits are over and what to do about them. Read-only. Use when the user runs it, or when asked whether a workaround or pin is still needed. Also holds the marker format agents follow when writing markers.
 ---
 
 # upstream-patrol
 
-Read-only patrol of the repo's waiting markers. It never edits files, describes changes or touches `flake.lock`, because scheduled runs happen while the user works in `~/.dotfiles`.
+Read-only patrol of the repo's waiting markers. It never edits files, describes changes or touches `flake.lock`, because it can run while the user works in `~/.dotfiles`.
 
 ## Steps
 
