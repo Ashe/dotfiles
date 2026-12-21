@@ -2,9 +2,11 @@
 
 # Exit 0 allows and exit 2 blocks or reports, so checks use 3 internally to tell a block from a failing tool
 block=3
+# A Stop check that reports without blocking, so the agent isn't sent back to fix it
+warn=4
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | claude" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | watch <session> <cwd> <file> | stop <session> <again> | claude" >&2
   exit 1
 }
 
@@ -198,28 +200,169 @@ check_edit() {
   return 0
 }
 
+# Where a session's watched repos live, or fail for a session id that isn't a plain name
+state_file() {
+  local base=${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/agents-hook
+  [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || return 1
+  mkdir -p "$base" || return 1
+  echo "$base/$1"
+}
+
+# Print the nearest folder holding .jj, which also works for a file that doesn't exist yet
+find_repo() {
+  local path=$1
+  while [[ $path == /* ]]; do
+    if [[ -d $path/.jj ]]; then
+      echo "$path"
+      return 0
+    fi
+    [[ $path != / ]] || return 1
+    path=${path%/*}
+    path=${path:-/}
+  done
+  return 1
+}
+
+# Only repos the module lists may run their check, since it is code from the repo
+checkable() {
+  local pattern
+  [[ -x $1/.agents/check ]] || return 1
+  while IFS= read -r pattern; do
+    [[ -n $pattern ]] || continue
+    # shellcheck disable=SC2254 # the patterns are globs
+    case $1 in $pattern) return 0 ;; esac
+  done <<<"${AGENTS_HOOK_CHECK_REPOS:-}"
+  return 1
+}
+
+# Before an edit, remember the repo's commit so the Stop hook knows whether the session changed it
+watch_edit() {
+  local session=$1 file=$3 state root commit seen
+  [[ $file == /* ]] || file=$2/$file
+  file=$(realpath -m -- "$file") || return 0
+  root=$(find_repo "$file") || return 0
+  checkable "$root" || return 0
+  state=$(state_file "$session") || return 0
+  if [[ -f $state ]]; then
+    while IFS=$'\t' read -r seen _; do
+      [[ $seen != "$root" ]] || return 0
+    done <"$state"
+  fi
+  commit=$(jj -R "$root" log --no-graph -r @ -T commit_id 2>/dev/null) || return 0
+  printf '%s\t%s\t%s\n' "$root" "$commit" "$commit" >>"$state" || true
+  return 0
+}
+
+# Run .agents/check in each repo the session edited since its last check, printing what failed
+check_stop() {
+  local session=$1 again=$2 state root start checked current changed out rc result=0
+  local -a lines=() from=()
+  local -A seen=()
+  state=$(state_file "$session") || return 0
+  [[ -f $state ]] || return 0
+  find "${state%/*}" -maxdepth 1 -type f -mtime +2 -delete 2>/dev/null || true
+
+  while IFS=$'\t' read -r root start checked; do
+    # Parallel edits can watch a repo twice, and the first line holds the earliest commit
+    [[ -n $root && ! -v "seen[$root]" ]] || continue
+    seen[$root]=1
+    # A removed workspace or one the module doesn't list is dropped
+    checkable "$root" || continue
+
+    if ! current=$(jj -R "$root" log --no-graph -r @ -T commit_id 2>&1); then
+      printf 'Skipped .agents/check in %s: jj could not read the working copy.\n%s\n\n' "$root" "$current"
+      ((result == block)) || result=$warn
+      lines+=("$root"$'\t'"$start"$'\t'"$checked")
+      continue
+    fi
+    if [[ $current == "$checked" ]] \
+      || { changed=$(jj -R "$root" --ignore-working-copy diff --from "$checked" --to "$current" --name-only 2>/dev/null) && [[ -z $changed ]]; }; then
+      lines+=("$root"$'\t'"$start"$'\t'"$current")
+      continue
+    fi
+
+    # Checking from the session's first commit keeps files it left unformatted from counting as unformatted before
+    from=()
+    if jj -R "$root" --ignore-working-copy log --no-graph -r "$start" -T '""' >/dev/null 2>&1; then
+      from=(--from "$start")
+    fi
+    rc=0
+    out=$(cd "$root" && timeout 540 ./.agents/check "${from[@]}" 2>&1) || rc=$?
+    out=$(tail -n 60 <<<"$out")
+    if ((rc == 0)); then
+      lines+=("$root"$'\t'"$start"$'\t'"$current")
+      continue
+    fi
+    if ((rc == 1)) && [[ $again != true ]]; then
+      printf '.agents/check failed in %s after this session'\''s changes:\n%s\n' "$root" "$out"
+      echo "Fix what your changes broke. If a failure comes from changes you didn't make, leave it alone and say so instead."
+      echo
+      result=$block
+      lines+=("$root"$'\t'"$start"$'\t'"$checked")
+      continue
+    fi
+
+    # Reported once per state, so a failure the agent can't fix never loops
+    if ((rc == 1)); then
+      printf '.agents/check still fails in %s after a retry:\n%s\n\n' "$root" "$out"
+    else
+      printf '.agents/check could not run in %s (exit %s):\n%s\n\n' "$root" "$rc" "$out"
+    fi
+    ((result == block)) || result=$warn
+    lines+=("$root"$'\t'"$start"$'\t'"$current")
+  done <"$state"
+
+  if ((${#lines[@]})); then
+    printf '%s\n' "${lines[@]}" >"$state.tmp" && mv -f -- "$state.tmp" "$state"
+  else
+    rm -f -- "$state"
+  fi
+  return "$result"
+}
+
 # Claude Code: read the hook JSON and pass the exit code through
 claude() {
-  local input tool cwd value
+  local input event tool cwd session value rc=0
   input=$(cat)
+  event=$(jq -r '.hook_event_name // ""' <<<"$input")
   tool=$(jq -r '.tool_name // ""' <<<"$input")
   cwd=$(jq -r '.cwd // ""' <<<"$input")
+  session=$(jq -r '.session_id // ""' <<<"$input")
   [[ -n $cwd ]] || cwd=$PWD
-  case $tool in
-    Bash)
+  case $event:$tool in
+    PreToolUse:Bash)
       value=$(jq -r '.tool_input.command // ""' <<<"$input")
       check_bash "$cwd" "$value"
       ;;
-    Edit | MultiEdit | Write)
+    PreToolUse:Edit | PreToolUse:MultiEdit | PreToolUse:Write | PreToolUse:NotebookEdit)
+      value=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$input")
+      [[ -n $value ]] || return 0
+      watch_edit "$session" "$cwd" "$value"
+      ;;
+    PostToolUse:Edit | PostToolUse:MultiEdit | PostToolUse:Write)
       value=$(jq -r '.tool_input.file_path // ""' <<<"$input")
       [[ -n $value ]] || return 0
       check_edit "$cwd" "$value"
+      ;;
+    Stop:*)
+      value=$(jq -r '.stop_hook_active // false' <<<"$input")
+      value=$(check_stop "$session" "$value") || rc=$?
+      case $rc in
+        0) ;;
+        "$block")
+          echo "$value" >&2
+          exit "$block"
+          ;;
+        # Claude Code shows a systemMessage to the user without sending the agent back
+        "$warn") jq -n --arg message "$value" '{systemMessage: $message}' ;;
+        *) return "$rc" ;;
+      esac
       ;;
   esac
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | claude:1) ;;
+  bash:3 | edit:3 | watch:4 | stop:3 | claude:1) ;;
   *) usage ;;
 esac
 
@@ -230,6 +373,8 @@ set +e
   case $1 in
     bash) check_bash "$2" "$3" ;;
     edit) check_edit "$2" "$3" ;;
+    watch) watch_edit "$2" "$3" "$4" ;;
+    stop) check_stop "$2" "$3" >&2 ;;
     claude) claude ;;
   esac
 )
@@ -237,6 +382,7 @@ status=$?
 case $status in
   0) exit 0 ;;
   "$block") exit 2 ;;
+  "$warn") exit 1 ;;
   *)
     echo "agents-hook: internal error (exit $status), check skipped" >&2
     exit 1

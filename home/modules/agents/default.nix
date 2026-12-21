@@ -20,7 +20,10 @@ let
       jujutsu
       nixfmt
     ];
-    runtimeEnv.AGENTS_HOOK_SPLIT = "${./split.awk}";
+    runtimeEnv = {
+      AGENTS_HOOK_SPLIT = "${./split.awk}";
+      AGENTS_HOOK_CHECK_REPOS = lib.concatStringsSep "\n" cfg.checkRepos;
+    };
     text = builtins.readFile ./hook.sh;
   };
 
@@ -43,6 +46,10 @@ let
               matcher = "Bash";
               hooks = [ command ];
             }
+            {
+              matcher = "Edit|MultiEdit|Write|NotebookEdit";
+              hooks = [ command ];
+            }
           ];
           PostToolUse = [
             {
@@ -50,6 +57,7 @@ let
               hooks = [ command ];
             }
           ];
+          Stop = [ { hooks = [ command ]; } ];
         };
       };
     in
@@ -69,6 +77,14 @@ in
         )
       );
       description = "Skills to install for every agent harness, each a folder holding a SKILL.md";
+    };
+    checkRepos = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "${config.home.homeDirectory}/.dotfiles"
+        "${config.home.homeDirectory}/.dotfiles-*"
+      ];
+      description = "Repos, as shell globs, whose .agents/check the Stop hook runs after a session edited them";
     };
   };
 
