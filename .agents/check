@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Evaluates every output and nixfmt-checks the changed Nix files when something changed since a revision, without building anything
+# Checks the descriptions of the changes since a revision, and evaluates every output and nixfmt-checks the changed Nix files when something changed, without building anything
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
 
-usage="usage: check [-C repo] [--from rev]  (checks what changed from rev to @, by default from where @ forked from trunk(), exit 0 passed or nothing changed, 1 something failed, 2 usage or tool error)"
+usage="usage: check [-C repo] [--from rev]  (checks the changes and descriptions from rev to @, by default from where @ forked from trunk(), exit 0 passed or nothing changed, 1 something failed, 2 usage or tool error)"
 dir=$PWD
 from='fork_point(trunk() | @)'
 while [[ $# -gt 0 ]]; do
@@ -21,8 +21,63 @@ cd "$repo"
 ids=$(jj --ignore-working-copy log --no-graph -r "$from" -T 'commit_id ++ "\n"' 2>&1) || die "--from $from doesn't resolve: $ids"
 [[ $ids != *$'\n'* && -n $ids ]] || die "--from $from must name exactly one revision"
 base=$ids
+
+failed=()
+report() {
+  printf '%-4s %-4s %s\n' "$1" "$2" "$3"
+  [[ $2 != FAIL ]] || failed+=("$1 $3")
+}
+
+# Prints why a description breaks the repo's commit message rule, one reason per line
+description_problems() {
+  local subject=$1 body=$2 line
+  [[ $subject =~ ^[a-z0-9][a-z0-9._@/+-]*:\ [A-Z][A-Za-z-]*\ [^[:space:]] ]] || echo "subject isn't <area>: <Verb> <thing> with one lowercase area"
+  [[ $subject != *. ]] || echo "subject ends in a full stop"
+  [[ -z $body ]] && return 0
+  [[ ${body%%$'\n'*} == "" ]] || echo "no blank line after the subject"
+  while IFS= read -r line; do
+    if [[ ${line,,} =~ ^co-authored-by: || ${line,,} =~ ^[^[:alnum:]]*generated\ with\  ]]; then
+      echo "attribution line: $line"
+    elif [[ -n $line && $line != "- "* ]]; then
+      echo "body line isn't a - bullet: ${line:0:60}"
+    fi
+  done <<<"$body"
+}
+
+# Only the session's own changes, since main's history predates the rule and rebasing onto a newer main brings its commits between base and @
+records=$(jj --ignore-working-copy log --no-graph -r "($base..@) ~ ::trunk() ~ merges()" \
+  -T 'change_id.shortest(8) ++ "\x1f" ++ if(empty, "e") ++ "\x1f" ++ description ++ "\x1e"') || die "jj log of the changes since ${base:0:12} failed"
+described=0
+while IFS= read -r -d $'\x1e' record; do
+  id=${record%%$'\x1f'*}
+  record=${record#*$'\x1f'}
+  empty=${record%%$'\x1f'*}
+  description=${record#*$'\x1f'}
+  if [[ -z $description ]]; then
+    [[ -n $empty ]] || report desc skip "$id (no description yet)"
+    continue
+  fi
+  described=$((described + 1))
+  description=${description%$'\n'}
+  subject=${description%%$'\n'*}
+  body=""
+  [[ $description != *$'\n'* ]] || body=${description#*$'\n'}
+  problems=$(description_problems "$subject" "$body")
+  if [[ -z $problems ]]; then
+    report desc ok "$id $subject"
+  else
+    report desc FAIL "$id $subject"
+    mapfile -t reasons <<<"$problems"
+    printf "  %s\n" "${reasons[@]}"
+  fi
+done <<<"$records"
+
 changed=$(jj --ignore-working-copy diff --from "$base" --to @ --name-only) || die "jj diff from ${base:0:12} failed"
-[[ -n $changed ]] || finish 0 "nothing changed since ${base:0:12}"
+if [[ -z $changed ]]; then
+  list=$(printf "%s, " "${failed[@]}")
+  [[ ${#failed[@]} -eq 0 ]] || finish 1 "FAIL ${list%, }"
+  finish 0 "nothing changed since ${base:0:12}, and $described descriptions passed"
+fi
 mapfile -t files <<<"$changed"
 
 # Markdown and the agent scripts never reach the flake, so changes to them alone skip the eval
@@ -38,11 +93,6 @@ done
 
 out=$(run_dir check)
 note "logs: $out"
-failed=()
-report() {
-  printf '%-4s %-4s %s\n' "$1" "$2" "$3"
-  [[ $2 != FAIL ]] || failed+=("$1 $3")
-}
 
 # Agent shells lack nixfmt, so take the one from the flake's nixpkgs
 if [[ ${#nix_files[@]} -gt 0 ]]; then
@@ -110,6 +160,6 @@ if [[ ${#failed[@]} -gt 0 ]]; then
   list=$(printf "%s, " "${failed[@]}")
   finish 1 "FAIL ${list%, }; logs: $out"
 fi
-what="nixfmt of ${#nix_files[@]} files"
+what="nixfmt of ${#nix_files[@]} files and $described descriptions"
 if $needs_eval; then what="eval of every output and $what"; fi
 finish 0 "passed $what since ${base:0:12}; logs: $out"
