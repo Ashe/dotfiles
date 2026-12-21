@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Evaluates every output and nixfmt-checks the changed Nix files when something changed since a revision, without building anything
+set -euo pipefail
+# shellcheck source=lib/common.sh
+source "$(dirname "$0")/lib/common.sh"
+
+usage="usage: check [-C repo] [--from rev]  (checks what changed from rev to @, by default from where @ forked from trunk(), exit 0 passed or nothing changed, 1 something failed, 2 usage or tool error)"
+dir=$PWD
+from='fork_point(trunk() | @)'
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -C) [[ $# -ge 2 ]] || die "$usage"; dir=$2; shift 2 ;;
+    --from) [[ $# -ge 2 ]] || die "$usage"; from=$2; shift 2 ;;
+    *) die "$usage" ;;
+  esac
+done
+use_repo "$dir"
+# jj prints paths relative to the current directory
+cd "$repo"
+
+ids=$(jj --ignore-working-copy log --no-graph -r "$from" -T 'commit_id ++ "\n"' 2>&1) || die "--from $from doesn't resolve: $ids"
+[[ $ids != *$'\n'* && -n $ids ]] || die "--from $from must name exactly one revision"
+base=$ids
+changed=$(jj --ignore-working-copy diff --from "$base" --to @ --name-only) || die "jj diff from ${base:0:12} failed"
+[[ -n $changed ]] || finish 0 "nothing changed since ${base:0:12}"
+mapfile -t files <<<"$changed"
+
+# Markdown and the agent scripts never reach the flake, so changes to them alone skip the eval
+nix_files=()
+needs_eval=false
+for file in "${files[@]}"; do
+  case $file in
+    *.md | .agents/*) ;;
+    *) needs_eval=true ;;
+  esac
+  if [[ $file == *.nix && -f $file ]]; then nix_files+=("$file"); fi
+done
+
+out=$(run_dir check)
+note "logs: $out"
+failed=()
+report() {
+  printf '%-4s %-4s %s\n' "$1" "$2" "$3"
+  [[ $2 != FAIL ]] || failed+=("$1 $3")
+}
+
+# Agent shells lack nixfmt, so take the one from the flake's nixpkgs
+if [[ ${#nix_files[@]} -gt 0 ]]; then
+  note "getting nixfmt"
+  paths=$(nix build --no-link --print-out-paths --inputs-from "$repo" nixpkgs#nixfmt 2>"$out/nixfmt.log") || die "can't get nixfmt from the flake's nixpkgs, see $out/nixfmt.log"
+  nixfmt=${paths%%$'\n'*}/bin/nixfmt
+  for file in "${nix_files[@]}"; do
+    quoted=${file//\\/\\\\}
+    quoted=${quoted//\"/\\\"}
+    # A file that was unformatted at the base stays that way, as the repo's formatting rule says
+    if [[ -n $(jj --ignore-working-copy file list -r "$base" "root:\"$quoted\"" 2>/dev/null) ]] \
+      && ! jj --ignore-working-copy file show -r "$base" "root:\"$quoted\"" | "$nixfmt" --check - >/dev/null 2>&1; then
+      report fmt skip "$file (unformatted at ${base:0:12})"
+    elif "$nixfmt" --check -- "$file" >>"$out/nixfmt.log" 2>&1; then
+      report fmt ok "$file"
+    else
+      report fmt FAIL "$file"
+    fi
+  done
+fi
+
+# Prints the end of an eval's log, which holds the error
+show_log() {
+  { grep -v "^fetching " "$1" || true; } | tail -n 20 | sed -e "s/^/  /"
+}
+
+# Pure, like a real build, and one evaluator per kind keeps it to about half a minute
+eval_kind() {
+  local kind=$1 attr=$2 path=$3 name names
+  note "evaluating every $kind"
+  if nix eval --no-write-lock-file --option warn-dirty false --json "$repo#$attr" \
+    --apply "builtins.mapAttrs (_: $path)" >"$out/$kind.json" 2>"$out/$kind.log"; then
+    report eval ok "$kind"
+    return 0
+  fi
+  [[ -n $4 ]] || { report eval FAIL "$kind"; show_log "$out/$kind.log"; return 0; }
+  # One at a time only after a failure, to name the configurations that broke
+  if ! names=$(nix eval --no-write-lock-file --option warn-dirty false --raw "$repo#$attr" \
+    --apply 'set: builtins.concatStringsSep "\n" (builtins.attrNames set)' 2>"$out/$kind.names.log"); then
+    report eval FAIL "$kind"
+    show_log "$out/$kind.log"
+    return 0
+  fi
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    if nix eval --no-write-lock-file --option warn-dirty false --raw "$repo#$attr.\"$name\".$4" \
+      >/dev/null 2>"$out/$kind-$name.log"; then
+      report eval ok "$kind $name"
+    else
+      report eval FAIL "$kind $name"
+      show_log "$out/$kind-$name.log"
+    fi
+  done <<<"$names"
+}
+
+if $needs_eval; then
+  eval_kind nixos nixosConfigurations 'c: c.config.system.build.toplevel.drvPath' config.system.build.toplevel.drvPath
+  eval_kind home homeConfigurations 'c: c.activationPackage.drvPath' activationPackage.drvPath
+  eval_kind package packages 'builtins.mapAttrs (_: p: p.drvPath)' ""
+else
+  note "only Markdown or .agents changed, so nothing to evaluate"
+fi
+
+if [[ ${#failed[@]} -gt 0 ]]; then
+  list=$(printf "%s, " "${failed[@]}")
+  finish 1 "FAIL ${list%, }; logs: $out"
+fi
+what="nixfmt of ${#nix_files[@]} files"
+if $needs_eval; then what="eval of every output and $what"; fi
+finish 0 "passed $what since ${base:0:12}; logs: $out"
