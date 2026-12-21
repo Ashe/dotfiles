@@ -7,8 +7,9 @@ BEGIN {
 # Quoted newlines become spaces so a word never splits the command it belongs to
 function flush() {
   gsub(/\n/, " ", word)
-  if (word != "") printf "%s%s", word, SEP
+  if (word != "" || quoted) printf "%s%s", word, SEP
   word = ""
+  quoted = 0
 }
 
 # A backslash keeps the next character, or joins the lines when it ends one
@@ -35,6 +36,7 @@ function skip_heredoc(i,    j, line, first) {
   input = $0
   n = split(input, ch, "")
   word = ""
+  quoted = 0
   quote = ""
   delim = ""
   for (i = 1; i <= n; i++) {
@@ -45,8 +47,10 @@ function skip_heredoc(i,    j, line, first) {
       else word = word c
       continue
     }
-    if (c == "'" || c == "\"") quote = c
-    else if (c == "\\") escape()
+    if (c == "'" || c == "\"") {
+      quote = c
+      quoted = 1
+    } else if (c == "\\") escape()
     else if (c == " " || c == "\t") flush()
     else if (index(";&|()`\n", c)) {
       flush()
