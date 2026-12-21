@@ -11,10 +11,10 @@ You may be handed a context block from another skill (what ran, the failing comm
 
 ## Steps
 
-1. **Reproduce.** Run `jj st`, then the narrowest command that shows the failure: the failing output's eval (`docs/testing.md` has the commands), then its build. If it doesn't reproduce, say so and stop.
+1. **Reproduce.** Run `jj st`, then the narrowest command that shows the failure: the failing output's eval (the testing skill has the commands), then its build. If it doesn't reproduce, say so and stop.
 2. **Find the cause.** Read the whole error, not just its last line. Look at the module or option it points to. After an update, check the lock diff and nixpkgs for renamed, removed or broken packages and options (`nix eval` the option or package, or read the nixpkgs or home-manager source in the store). Say the cause in one or two sentences before changing anything.
 3. **Make the smallest change** that fixes it, in the module or host it belongs to, following the repo's style and comment rules.
    - Never update, pin, revert or override flake inputs or `flake.lock` without asking. If the cleanest fix is one of those, offer the choices with buttons, for example "Pin <input> to its previous rev", "Override just <package>" or "Leave it broken for now".
    - If no small fix exists (an upstream package is broken for everyone, for instance), stop and explain the options rather than forcing one.
-4. **Check it.** Run the narrow command again, then `$LIB/verify.sh -C <repo>` for the checks, and `$LIB/verify.sh -C <repo> --build <names>` for the outputs that failed and whatever the fix reaches, as `docs/testing.md` says. Use `--only` on the checks for a quick re-check, but run them without `--only` before handing back. Format touched Nix files with `nix run --inputs-from . nixpkgs#nixfmt -- <files>`.
+4. **Check it.** Run the narrow command again, then `$LIB/verify.sh -C <repo>` for the checks, and `$LIB/verify.sh -C <repo> --build <names>` for the outputs that failed and whatever the fix reaches, as the testing skill says. Use `--only` on the checks for a quick re-check, but run them without `--only` before handing back. Format touched Nix files with `nix run --inputs-from . nixpkgs#nixfmt -- <files>`.
 5. **Hand back** to the caller or the user: what broke, why, what changed, the change id, the workspace holding it, and what was verified. Keep a workspace you made when a caller will switch from it, and otherwise remove it and give the commands that bring the fix in, as `docs/agent-workspaces.md` says.

@@ -14,7 +14,7 @@ Guidance for AI agents working on these personal NixOS and home-manager dotfiles
 
 Where a rule says the user must ask, a skill the user runs counts as asking for what that skill does.
 
-- **Test every change:** evaluate and build what [`docs/testing.md`](docs/testing.md) asks for before handing back.
+- **Test every change:** evaluate and build what the [testing skill](.agents/skills/testing/SKILL.md) asks for before handing back.
 - **Reviews:** plans go through the plan-review skill ([`home/modules/agents/skills/plan-review/SKILL.md`](home/modules/agents/skills/plan-review/SKILL.md)), and Mira reviews code on every pull request, so agents don't review code.
 - **Change the repo only in your own workspace:** `~/.dotfiles` is the user's checkout and other agents may start there at any moment, so an agent started there makes a workspace for itself with `.agents/lib/workspace.sh` before it changes a file or creates or rewrites a change, unless the user asks it to work in `~/.dotfiles` itself. An agent whose working directory is already a workspace (`~/.dotfiles-<topic>`) uses that, and read-only work and reviewers need none. The workspace skill covers the lifecycle, and [`docs/agent-workspaces.md`](docs/agent-workspaces.md) what's specific to this repo.
 - **Add new files before Nix:** flakes only see files git tracks, so add every new file before you evaluate, build or switch.

@@ -1,4 +1,9 @@
-# Testing
+---
+name: testing
+description: Test a dotfiles change before handing it back - what it reaches, the eval and build commands, verifying a flake update, and comparing refactors that should change nothing. Use before handing back any change, and when a skill asks you to verify.
+---
+
+# testing
 
 Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build. A change that only touches `flake.lock` follows [After a flake update](#after-a-flake-update) instead.
 
@@ -11,7 +16,7 @@ Test a change by evaluating every configuration it reaches and building every x8
 
 ## Commands
 
-Run these in the checkout being tested, which for your own work is your workspace, as [agent workspaces](agent-workspaces.md) says.
+Run these in the checkout being tested, which for your own work is your workspace, as [agent workspaces](../../../docs/agent-workspaces.md) says.
 
 - Eval a host: `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
 - Eval a home: `nix eval '.#homeConfigurations."<name>".activationPackage.drvPath'`
