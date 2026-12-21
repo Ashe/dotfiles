@@ -590,7 +590,7 @@ git_push() {
 # Check a jj command for pushes, bookmark moves and rewrites that could change a protected branch
 jj_command() {
   local jjdir=$dir word cmd sub k name value root
-  local valued=" -R --repository --at-op --at-operation --config --config-file --color -r --revision --revisions -b --bookmark -c --change --remote --named -t --to --from --tag -T --template -o --option "
+  local valued=" -R --repository --at-op --at-operation --config --config-file --color -r --revision --revisions -b --bookmark -c --change --remote --named -t --to --from --tag -T --template -o --option --onto -m --message -f -A --insert-after -B --insert-before --into --changes-in --tool "
   local -a pos=() onames=() ovalues=() flags=() names=()
   i=0
   while ((i < ${#args[@]})); do
@@ -605,7 +605,7 @@ jj_command() {
       onames+=("$word")
       ovalues+=("${args[i + 1]:-}")
       i=$((i + 1))
-    elif [[ $word == -[RrbctTo]?* ]]; then
+    elif [[ $word == -[RrbctTomfAB]?* ]]; then
       onames+=("${word:0:2}")
       ovalues+=("${word:2}")
     elif [[ $word == -* ]]; then
@@ -629,6 +629,7 @@ jj_command() {
   sub=${pos[1]:-}
   names=("${pos[@]:2}")
   [[ $cmd != b ]] || cmd=bookmark
+  jj_editor
   case $cmd:$sub in
     bookmark:a | bookmark:advance)
       if ((${#names[@]} == 0)); then
@@ -653,6 +654,51 @@ jj_command() {
     git:push) jj_push ;;
   esac
   return 0
+}
+
+# Check a jj command for an editor or diff tool it would open, which hangs an agent's shell
+jj_editor() {
+  local message=false tool="" opts=" ${flags[*]} " why=""
+  for k in "${!onames[@]}"; do
+    case ${onames[k]} in
+      -m | --message) message=true ;;
+      --tool) tool=${ovalues[k]} ;;
+    esac
+  done
+  case $cmd in
+    describe | desc)
+      [[ $message == true || $opts == *" --stdin "* ]] || why="without -m"
+      ;;
+    commit | ci) $message || why="without -m" ;;
+    squash)
+      [[ $message == true || $opts == *" -u "* || $opts == *" --use-destination-message "* ]] || why="without -m or -u"
+      ;;
+    split)
+      if ! $message; then
+        why="without -m"
+      elif ((${#pos[@]} < 2)); then
+        why="without filesets"
+      fi
+      ;;
+    diffedit)
+      editor+=("jj diffedit")
+      return 0
+      ;;
+    resolve)
+      [[ $opts == *" -l "* || $opts == *" --list "* || $tool == :* ]] || why="without --list or a builtin --tool such as :ours"
+      [[ -z $why ]] || editor+=("jj resolve $why")
+      return 0
+      ;;
+    config) [[ $sub != e && $sub != edit ]] || why="edit" ;;
+  esac
+  if [[ -z $why ]]; then
+    if [[ $opts == *" -i "* || $opts == *" --interactive "* || $opts == *" --editor "* ]]; then
+      why="with -i or --editor"
+    elif [[ -n $tool ]]; then
+      why="with --tool"
+    fi
+  fi
+  [[ -z $why ]] || editor+=("jj $cmd $why")
 }
 
 # Check a jj git push, which can push a protected bookmark that differs from the remote's
@@ -865,7 +911,7 @@ ssh_command() {
 # Check a shell command before it runs
 check_bash() {
   local cwd=$1 cmd=$2 root path err
-  local -a snapshot=() blocked=() denied=() asked=()
+  local -a snapshot=() blocked=() denied=() asked=() editor=()
   local -A seen=()
 
   # Most commands touch no guarded tool or path, so skip the parsing for them
@@ -887,7 +933,13 @@ check_bash() {
       echo "Agents never do this, since it can't be undone. Changes reach a protected branch through a pull request, and only the user reads or edits secrets, so tell the user what's needed instead."
     } >&2
   fi
-  if ((${#blocked[@]} + ${#denied[@]})); then
+  if ((${#editor[@]})); then
+    {
+      printf 'Blocked %s: it would open an editor or diff tool, which hangs the agent'\''s shell.\n' "${editor[@]}"
+      echo "Pass -m (or -u to jj squash), name the files for jj split, and leave out -i, --editor and --tool."
+    } >&2
+  fi
+  if ((${#blocked[@]} + ${#denied[@]} + ${#editor[@]})); then
     exit "$block"
   fi
 
