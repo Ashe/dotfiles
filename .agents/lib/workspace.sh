@@ -65,10 +65,44 @@ case ${1:-} in
     # Changes under another workspace's working copy, such as the user's unpushed ones, aren't this workspace's to describe
     leftover=$(jj -R "$path" log --no-graph -r 'mutable() & (::@ ~ ::(working_copies() ~ @)) & description(exact:"") & ~empty()' -T 'change_id.short() ++ "\n"')
     [[ -z $leftover ]] || finish 1 "undescribed changes in $path, so it stays: $(paste -sd' ' <<<"$leftover")"
+    # A squash or rebase merge leaves the original changes behind, so drop them once their content is on trunk
+    own='mutable() & (::@ ~ ::(working_copies() ~ @))'
+    landed=""
+    kept="it had no changes of its own"
+    rc=0
+    out=$(bash "$lib_dir/../../home/modules/agents/landed.sh" -R "$path" --ignore-working-copy "$own" 2>&1) || rc=$?
+    if ((rc != 0)); then
+      kept="its changes stay because their work hasn't landed: ${out%%$'\n'*}"
+    elif [[ -n $(jj -R "$path" --ignore-working-copy log --no-graph -r "($own) ~ (empty() & description(exact:\"\"))" -T '"x"') ]]; then
+      # Changes a remote branch still holds come back on every fetch, so they stay for whoever deletes that branch
+      drop="($own) ~ ::remote_bookmarks()"
+      landed=$(jj -R "$path" --ignore-working-copy log --no-graph -r "$drop" -T 'commit_id ++ "\n"' | paste -sd'|')
+      if [[ -z $(jj -R "$path" --ignore-working-copy log --no-graph -r "($drop) ~ (empty() & description(exact:\"\"))" -T '"x"') ]]; then
+        kept="its changes stay because a remote branch still holds them"
+        landed=""
+      # Abandoning a change rebases its descendants, which would drop the landed work from under them
+      elif [[ -n $(jj -R "$path" --ignore-working-copy log --no-graph -r "(($drop)::) ~ ($drop)" -T '"x"') ]]; then
+        kept="its changes stay because others are built on them"
+        landed=""
+      fi
+    fi
+    bookmarks=()
+    if [[ -n $landed ]]; then
+      mapfile -t bookmarks < <(jj -R "$path" --ignore-working-copy bookmark list -r "$landed" -T 'if(remote, "", name ++ "\n")' | sort -u)
+    fi
     jj -R "$main" --ignore-working-copy workspace forget "$name" || die "jj workspace forget $name failed"
     rm -rf -- "$path"
     git -C "$main" worktree prune
-    finish 0 "removed $path"
+    [[ -n $landed ]] || finish 0 "removed $path, and $kept"
+    forgot=""
+    for bookmark in "${bookmarks[@]}"; do
+      [[ -n $bookmark ]] || continue
+      jj -R "$main" --ignore-working-copy bookmark forget "$bookmark" >&2 || die "jj bookmark forget $bookmark failed"
+      forgot+=" $bookmark"
+    done
+    # Forgetting the workspace already abandoned its working copy if it was empty
+    jj -R "$main" --ignore-working-copy abandon -r "($landed) & ::visible_heads()" >&2 || die "jj abandon of the landed changes failed"
+    finish 0 "removed $path and abandoned its changes, whose work has landed on trunk${forgot:+, and forgot bookmarks$forgot}"
     ;;
 
   *)

@@ -1031,7 +1031,7 @@ watch_edit() {
 
 # Print the workspaces and bookmarks left behind in the repo holding a folder, when the module lists that repo
 tidy_report() {
-  local root main repo name commit path own kept listed=false
+  local root main repo name commit path work own kept listed=false
   local -a keep=()
   root=$(jj_root "$1") || return 0
   main=$(jj -R "$root" --ignore-working-copy workspace root --name default 2>/dev/null) || return 0
@@ -1051,20 +1051,29 @@ tidy_report() {
     if [[ -n $(jj -R "$main" --ignore-working-copy log --no-graph -r "$commit & committer_date(after:\"1 hour ago\")" -T '"x"' 2>/dev/null) ]]; then
       continue
     fi
-    if ! own=$(jj -R "$main" --ignore-working-copy log --no-graph -r "(::$commit ~ ::(trunk() | (working_copies() ~ $commit))) ~ (empty() & description(exact:\"\"))" -T '"x"' 2>/dev/null) || [[ -n $own ]]; then
-      continue
+    work="::$commit ~ ::(trunk() | (working_copies() ~ $commit))"
+    own=$(jj -R "$main" --ignore-working-copy log --no-graph -r "($work) ~ (empty() & description(exact:\"\"))" -T '"x"' 2>/dev/null) || continue
+    if [[ -z $own ]]; then
+      echo "- workspace $name at $path: no work of its own and idle for over an hour, so remove it once no session runs there"
+    # Squash and rebase merges land the work without its changes, so only its content shows it landed
+    elif agents-landed -R "$main" --ignore-working-copy "$work" >/dev/null 2>&1; then
+      echo "- workspace $name at $path: its work has landed on trunk and it has been idle for over an hour, so remove it once no session runs there"
     fi
-    echo "- workspace $name at $path: no work of its own and idle for over an hour, so remove it once no session runs there"
   done < <(jj -R "$main" --ignore-working-copy workspace list -T 'name ++ "\t" ++ target.commit_id() ++ "\n"' 2>/dev/null)
 
   mapfile -t keep <<<"${AGENTS_HOOK_KEEP_BOOKMARKS-main}"
-  while IFS= read -r name; do
+  while IFS=$'\t' read -r name commit; do
     [[ -n $name ]] || continue
     for kept in "${keep[@]}"; do
       [[ $name != "$kept" ]] || continue 2
     done
-    echo "- bookmark $name: forget it with jj bookmark forget $name once its work has landed"
-  done < <(jj -R "$main" --ignore-working-copy bookmark list -T 'if(remote, "", name ++ "\n")' 2>/dev/null | sort -u)
+    # A conflicted bookmark has no single target, so it can't be checked
+    if [[ -n $commit ]] && agents-landed -R "$main" --ignore-working-copy "::$commit" >/dev/null 2>&1; then
+      echo "- bookmark $name: its work has landed on trunk, so forget it with jj bookmark forget $name"
+    else
+      echo "- bookmark $name: forget it with jj bookmark forget $name once its work has landed"
+    fi
+  done < <(jj -R "$main" --ignore-working-copy bookmark list -T 'if(remote, "", name ++ "\t" ++ if(normal_target, normal_target.commit_id(), "") ++ "\n")' 2>/dev/null | sort -u)
 }
 
 # Print leftovers in the session's repo when they changed since the session last saw them, failing when there's nothing new

@@ -8,6 +8,19 @@
 let
   cfg = config.agents;
 
+  # Tells agents and the hook whether work landed, also after a squash or rebase merge
+  landed = pkgs.writeShellApplication {
+    name = "agents-landed";
+    runtimeInputs = with pkgs; [
+      coreutils
+      git
+      gnugrep
+      gnused
+      jujutsu
+    ];
+    text = builtins.readFile ./landed.sh;
+  };
+
   # Harness-neutral hook script, with its tools pinned rather than taken from the agent's PATH
   hook = pkgs.writeShellApplication {
     name = "agents-hook";
@@ -18,6 +31,7 @@ let
       gnugrep
       jq
       jujutsu
+      landed
       nixfmt
     ];
     runtimeEnv = {
@@ -151,6 +165,9 @@ in
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
+
+      # The workspace skill tells agents to run it
+      { home.packages = [ landed ]; }
 
       # opencode and Codex read skills from ~/.agents/skills
       {

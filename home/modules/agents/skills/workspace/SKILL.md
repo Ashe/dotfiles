@@ -30,8 +30,9 @@ Ashe's repos use jj, and several agents may work in one at the same time. Each a
 
 ## Remove it
 
-- Remove your workspace once its pull request merges, as the pull-request skill's last step: `jj git fetch`, check every change of yours is in `::trunk()`, then remove it with the repo's helper, or with `jj workspace forget <name>`, deleting its folder and `git worktree prune` in the main checkout.
+- Remove your workspace once its pull request merges, as the pull-request skill's last step: `jj git fetch`, check its work has landed, then remove it with the repo's helper, or with `jj workspace forget <name>`, deleting its folder and `git worktree prune` in the main checkout.
+- A merge commit or fast-forward puts your changes in `::trunk()`, but a squash or rebase merge lands new commits instead, so then only your work's content on trunk shows it landed. `agents-landed`, run in your workspace, checks both and exits 0 once all of it has landed, or names the work that hasn't. Changes a squash or rebase merge left behind stay in `jj log` after the workspace goes, so abandon them once they've landed, unless the repo's helper does it for you.
 - Without a pull request, such as work handed back for Ashe to bring in, remove it once its work is described, just before your final message, unless Ashe still has to act in it, such as adding a secret.
 - Forget every local bookmark you made with `jj bookmark forget <name>`, so `jj log` shows only `main`, and `dev` in repos that use one. The forge deletes the branch it merged.
 - Never remove the workspace you're running in: your session dies with the folder and Ashe can't message you again. Ask your creator to remove it (in T3 Code, `t3_thread_send` to its thread) and end your turn with no further tool calls. If your creator is gone, any agent in the main checkout can remove it.
-- The agents module's Stop hook tells Ashe about workspaces with no work of their own that have sat idle for an hour, and about bookmarks other than `main` and `dev`.
+- The agents module's Stop hook tells Ashe about workspaces that have sat idle for an hour with no work of their own or with work that has landed, and about bookmarks other than `main` and `dev`, saying which ones' work has landed.
