@@ -9,6 +9,7 @@
   ##################
 
   nixgl.enable = true;
+  agents.enable = true;
   btop.enable = true;
   chatterino.enable = true;
   fastfetch.enable = true;

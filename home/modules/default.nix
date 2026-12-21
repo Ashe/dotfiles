@@ -1,4 +1,5 @@
 [
+  (import ./agents)
   (import ./bash)
   (import ./blanket)
   (import ./btop)

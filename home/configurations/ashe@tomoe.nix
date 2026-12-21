@@ -10,6 +10,7 @@
   # Custom modules #
   ##################
 
+  agents.enable = true;
   bash.enable = true;
   blanket.enable = true;
   btop.enable = true;
