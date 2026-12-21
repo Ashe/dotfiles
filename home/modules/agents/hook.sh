@@ -43,6 +43,27 @@ split_command() {
   LC_ALL=C gawk -f "$AGENTS_HOOK_SPLIT" <<<"$1"
 }
 
+# Print the branches protected in the repo at protect_root, or in every listed repo when it's unknown
+protected_branches() {
+  local repo branch
+  while IFS=$'\t' read -r repo branch; do
+    [[ -n $branch ]] || continue
+    # shellcheck disable=SC2254 # the repos are globs
+    if [[ -z ${protect_root:-} ]]; then
+      echo "$branch"
+    else
+      case $protect_root in $repo) echo "$branch" ;; esac
+    fi
+  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-$'*\tmain'}"
+}
+
+# Set protect_root to the repo a git or jj command changes, left empty on another host or when it can't be told
+find_protect_root() {
+  protect_root=""
+  [[ $remote == false && -z ${vars[GIT_DIR]:-} ]] || return 0
+  protect_root=$(find_root "$1") || protect_root=""
+}
+
 # True when a protected branch matches a value, compared as a glob unless another kind is named
 matches_protected() {
   local kind=$1 value=$2 branch
@@ -55,7 +76,7 @@ matches_protected() {
       substring) [[ $branch == *"$value"* ]] ;;
       regex) [[ $branch =~ $value ]] ;;
     esac && return 0
-  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-main}"
+  done < <(protected_branches)
   return 1
 }
 
@@ -505,7 +526,7 @@ note_flakes() {
 
 # Check a git command: mutating git in a jj repo, and pushes to a protected branch
 git_command() {
-  local gitdir=$dir sub root
+  local gitdir=$dir sub root elsewhere=false
   while ((${#args[@]})); do
     case ${args[0]} in
       -C)
@@ -513,11 +534,21 @@ git_command() {
         args=("${args[@]:2}")
         ;;
       -c) args=("${args[@]:2}") ;;
+      --git-dir | --work-tree)
+        elsewhere=true
+        args=("${args[@]:2}")
+        ;;
+      --git-dir=* | --work-tree=*)
+        elsewhere=true
+        args=("${args[@]:1}")
+        ;;
       -*) args=("${args[@]:1}") ;;
       *) break ;;
     esac
   done
   [[ $remote == false ]] || gitdir=""
+  find_protect_root "$gitdir"
+  ! $elsewhere || protect_root=""
   sub=${args[0]:-}
   [[ $sub == worktree && ${args[1]:-} == add ]] && sub="worktree add"
   case $sub in
@@ -616,14 +647,17 @@ jj_command() {
     i=$((i + 1))
   done
 
-  for word in "${flags[@]}"; do
-    [[ $word != --ignore-immutable ]] || denied+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
-  done
   for k in "${!onames[@]}"; do
     case ${onames[k]} in
       -R | --repository) jjdir=$(resolve "${ovalues[k]}" "$dir") || jjdir=$dir ;;
     esac
   done
+  find_protect_root "$jjdir"
+  if [[ -n $(protected_branches) ]]; then
+    for word in "${flags[@]}"; do
+      [[ $word != --ignore-immutable ]] || denied+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
+    done
+  fi
 
   cmd=${pos[0]:-}
   sub=${pos[1]:-}
@@ -780,7 +814,7 @@ protected_unsynced() {
       echo "$branch differs from $branch@$remote_name"
       return 0
     fi
-  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-main}"
+  done < <(protected_branches)
   return 1
 }
 

@@ -23,7 +23,11 @@ let
     runtimeEnv = {
       AGENTS_HOOK_SPLIT = "${./split.awk}";
       AGENTS_HOOK_CHECK_REPOS = lib.concatStringsSep "\n" cfg.checkRepos;
-      AGENTS_HOOK_PROTECTED_BRANCHES = lib.concatStringsSep "\n" cfg.protectedBranches;
+      AGENTS_HOOK_PROTECTED_BRANCHES = lib.concatStringsSep "\n" (
+        lib.concatLists (
+          lib.mapAttrsToList (repo: map (branch: "${repo}\t${branch}")) cfg.protectedBranches
+        )
+      );
     };
     text = builtins.readFile ./hook.sh;
   };
@@ -92,9 +96,12 @@ in
       description = "Repos, as shell globs, whose .agents/check the Stop hook runs after a session edited them";
     };
     protectedBranches = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "main" ];
-      description = "Branches that agents never push to, move or delete, since changes reach them through pull requests";
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = {
+        "${config.home.homeDirectory}/.dotfiles" = [ "main" ];
+        "${config.home.homeDirectory}/.dotfiles-*" = [ "main" ];
+      };
+      description = "Branches that agents never push to, move or delete in each repo, keyed by a shell glob of the repo's root, since changes reach them through pull requests";
     };
   };
 
@@ -119,6 +126,7 @@ in
           plugins.agents = claudePlugin;
         };
       })
+
     ]
   );
 }
