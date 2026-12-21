@@ -5,7 +5,7 @@ description: Test a dotfiles change before handing it back - what it reaches, th
 
 # testing
 
-Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build. A change that only touches `flake.lock` follows [After a flake update](#after-a-flake-update) instead.
+Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build. A change that only touches `flake.lock` follows [After a flake update](#after-a-flake-update) instead. Keep the commands you ran and the `result:` lines or errors they gave, since the pull request's description carries them as evidence.
 
 ## What a change reaches
 

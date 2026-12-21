@@ -12,7 +12,8 @@ Work reaches a repo's main branch only through a pull request. Mira, Ashe's revi
 - Hand back a few concise changes, one per logical piece, each described as the repo's `AGENTS.md` says, and tested.
 - Forgejo or Gitea (AGit): `git push origin <tip commit id>:refs/for/<target> -o topic=<topic> -o title="<title>" -o description="<summary>"`. It needs no token, takes every change between the target and the tip, and prints the pull request's URL. `<topic>` is short kebab-case and names the pull request, so push again with the same topic to update it, adding `-o force-push=true` since jj rewrites the changes you amend.
 - GitHub: push a branch with `jj git push --named <branch>=<tip>` and open the pull request with your harness's tool or `gh pr create`.
-- The title is the first change's title when there's one change, and a summary of them otherwise. Push options can't hold newlines, so give a one-line description in the push and then set the full one, what changed and how it was tested as `-` bullets with no attribution lines, with your harness's pull request tool or the forge's CLI.
+- The title is the first change's title when there's one change, and a summary of them otherwise. Push options can't hold newlines, so give a one-line description in the push and then set the full one with your harness's pull request tool or the forge's CLI (on Forgejo: `gt pr edit <number> --body-file -` with the text on stdin), as `-` bullets with no attribution lines.
+- Write the full description as the evidence a reviewer needs without your session: the issue the work came from (or the ticket's title, when the tracker is private and the repo isn't), the plan you followed and what its review changed in a few bullets when there was one, what changed, and how you tested it, with the commands you ran and what they reported.
 - Never push to the target branch, merge it yourself, move a protected bookmark or use `--ignore-immutable`, unless Ashe asks.
 
 ## Watch it
