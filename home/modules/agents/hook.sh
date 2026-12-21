@@ -8,7 +8,7 @@ warn=4
 ask=5
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> | claude" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude | codex" >&2
   exit 1
 }
 
@@ -43,6 +43,27 @@ split_command() {
   LC_ALL=C gawk -f "$AGENTS_HOOK_SPLIT" <<<"$1"
 }
 
+# Print the branches protected in the repo at protect_root, or in every listed repo when it's unknown
+protected_branches() {
+  local repo branch
+  while IFS=$'\t' read -r repo branch; do
+    [[ -n $branch ]] || continue
+    # shellcheck disable=SC2254 # the repos are globs
+    if [[ -z ${protect_root:-} ]]; then
+      echo "$branch"
+    else
+      case $protect_root in $repo) echo "$branch" ;; esac
+    fi
+  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-$'*\tmain'}"
+}
+
+# Set protect_root to the repo a git or jj command changes, left empty on another host or when it can't be told
+find_protect_root() {
+  protect_root=""
+  [[ $remote == false && -z ${vars[GIT_DIR]:-} ]] || return 0
+  protect_root=$(find_root "$1") || protect_root=""
+}
+
 # True when a protected branch matches a value, compared as a glob unless another kind is named
 matches_protected() {
   local kind=$1 value=$2 branch
@@ -55,7 +76,7 @@ matches_protected() {
       substring) [[ $branch == *"$value"* ]] ;;
       regex) [[ $branch =~ $value ]] ;;
     esac && return 0
-  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-main}"
+  done < <(protected_branches)
   return 1
 }
 
@@ -505,7 +526,7 @@ note_flakes() {
 
 # Check a git command: mutating git in a jj repo, and pushes to a protected branch
 git_command() {
-  local gitdir=$dir sub root
+  local gitdir=$dir sub root elsewhere=false
   while ((${#args[@]})); do
     case ${args[0]} in
       -C)
@@ -513,11 +534,21 @@ git_command() {
         args=("${args[@]:2}")
         ;;
       -c) args=("${args[@]:2}") ;;
+      --git-dir | --work-tree)
+        elsewhere=true
+        args=("${args[@]:2}")
+        ;;
+      --git-dir=* | --work-tree=*)
+        elsewhere=true
+        args=("${args[@]:1}")
+        ;;
       -*) args=("${args[@]:1}") ;;
       *) break ;;
     esac
   done
   [[ $remote == false ]] || gitdir=""
+  find_protect_root "$gitdir"
+  ! $elsewhere || protect_root=""
   sub=${args[0]:-}
   [[ $sub == worktree && ${args[1]:-} == add ]] && sub="worktree add"
   case $sub in
@@ -590,7 +621,7 @@ git_push() {
 # Check a jj command for pushes, bookmark moves and rewrites that could change a protected branch
 jj_command() {
   local jjdir=$dir word cmd sub k name value root
-  local valued=" -R --repository --at-op --at-operation --config --config-file --color -r --revision --revisions -b --bookmark -c --change --remote --named -t --to --from --tag -T --template -o --option "
+  local valued=" -R --repository --at-op --at-operation --config --config-file --color -r --revision --revisions -b --bookmark -c --change --remote --named -t --to --from --tag -T --template -o --option --onto -m --message -f -A --insert-after -B --insert-before --into --changes-in --tool "
   local -a pos=() onames=() ovalues=() flags=() names=()
   i=0
   while ((i < ${#args[@]})); do
@@ -605,7 +636,7 @@ jj_command() {
       onames+=("$word")
       ovalues+=("${args[i + 1]:-}")
       i=$((i + 1))
-    elif [[ $word == -[RrbctTo]?* ]]; then
+    elif [[ $word == -[RrbctTomfAB]?* ]]; then
       onames+=("${word:0:2}")
       ovalues+=("${word:2}")
     elif [[ $word == -* ]]; then
@@ -616,19 +647,23 @@ jj_command() {
     i=$((i + 1))
   done
 
-  for word in "${flags[@]}"; do
-    [[ $word != --ignore-immutable ]] || denied+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
-  done
   for k in "${!onames[@]}"; do
     case ${onames[k]} in
       -R | --repository) jjdir=$(resolve "${ovalues[k]}" "$dir") || jjdir=$dir ;;
     esac
   done
+  find_protect_root "$jjdir"
+  if [[ -n $(protected_branches) ]]; then
+    for word in "${flags[@]}"; do
+      [[ $word != --ignore-immutable ]] || denied+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
+    done
+  fi
 
   cmd=${pos[0]:-}
   sub=${pos[1]:-}
   names=("${pos[@]:2}")
   [[ $cmd != b ]] || cmd=bookmark
+  jj_editor
   case $cmd:$sub in
     bookmark:a | bookmark:advance)
       if ((${#names[@]} == 0)); then
@@ -653,6 +688,51 @@ jj_command() {
     git:push) jj_push ;;
   esac
   return 0
+}
+
+# Check a jj command for an editor or diff tool it would open, which hangs an agent's shell
+jj_editor() {
+  local message=false tool="" opts=" ${flags[*]} " why=""
+  for k in "${!onames[@]}"; do
+    case ${onames[k]} in
+      -m | --message) message=true ;;
+      --tool) tool=${ovalues[k]} ;;
+    esac
+  done
+  case $cmd in
+    describe | desc)
+      [[ $message == true || $opts == *" --stdin "* ]] || why="without -m"
+      ;;
+    commit | ci) $message || why="without -m" ;;
+    squash)
+      [[ $message == true || $opts == *" -u "* || $opts == *" --use-destination-message "* ]] || why="without -m or -u"
+      ;;
+    split)
+      if ! $message; then
+        why="without -m"
+      elif ((${#pos[@]} < 2)); then
+        why="without filesets"
+      fi
+      ;;
+    diffedit)
+      editor+=("jj diffedit")
+      return 0
+      ;;
+    resolve)
+      [[ $opts == *" -l "* || $opts == *" --list "* || $tool == :* ]] || why="without --list or a builtin --tool such as :ours"
+      [[ -z $why ]] || editor+=("jj resolve $why")
+      return 0
+      ;;
+    config) [[ $sub != e && $sub != edit ]] || why="edit" ;;
+  esac
+  if [[ -z $why ]]; then
+    if [[ $opts == *" -i "* || $opts == *" --interactive "* || $opts == *" --editor "* ]]; then
+      why="with -i or --editor"
+    elif [[ -n $tool ]]; then
+      why="with --tool"
+    fi
+  fi
+  [[ -z $why ]] || editor+=("jj $cmd $why")
 }
 
 # Check a jj git push, which can push a protected bookmark that differs from the remote's
@@ -734,7 +814,7 @@ protected_unsynced() {
       echo "$branch differs from $branch@$remote_name"
       return 0
     fi
-  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-main}"
+  done < <(protected_branches)
   return 1
 }
 
@@ -865,7 +945,7 @@ ssh_command() {
 # Check a shell command before it runs
 check_bash() {
   local cwd=$1 cmd=$2 root path err
-  local -a snapshot=() blocked=() denied=() asked=()
+  local -a snapshot=() blocked=() denied=() asked=() editor=()
   local -A seen=()
 
   # Most commands touch no guarded tool or path, so skip the parsing for them
@@ -887,7 +967,13 @@ check_bash() {
       echo "Agents never do this, since it can't be undone. Changes reach a protected branch through a pull request, and only the user reads or edits secrets, so tell the user what's needed instead."
     } >&2
   fi
-  if ((${#blocked[@]} + ${#denied[@]})); then
+  if ((${#editor[@]})); then
+    {
+      printf 'Blocked %s: it would open an editor or diff tool, which hangs the agent'\''s shell.\n' "${editor[@]}"
+      echo "Pass -m (or -u to jj squash), name the files for jj split, and leave out -i, --editor and --tool."
+    } >&2
+  fi
+  if ((${#blocked[@]} + ${#denied[@]} + ${#editor[@]})); then
     exit "$block"
   fi
 
@@ -1046,14 +1132,72 @@ watch_edit() {
   return 0
 }
 
+# Print the workspaces and bookmarks left behind in the repo holding a folder, when the module lists that repo
+tidy_report() {
+  local root main repo name commit path own kept listed=false
+  local -a keep=()
+  root=$(jj_root "$1") || return 0
+  main=$(jj -R "$root" --ignore-working-copy workspace root --name default 2>/dev/null) || return 0
+  while IFS= read -r repo; do
+    [[ -n $repo && $repo -ef $main ]] && listed=true
+  done <<<"${AGENTS_HOOK_TIDY_REPOS:-}"
+  $listed || return 0
+
+  while IFS=$'\t' read -r name commit; do
+    [[ -n $name && $name != default ]] || continue
+    path=$(jj -R "$main" --ignore-working-copy workspace root --name "$name" 2>/dev/null) || path=""
+    if [[ -z $path || ! -d $path ]]; then
+      echo "- workspace $name: its folder ${path:-(unknown)} is gone, so forget it with jj workspace forget $name"
+      continue
+    fi
+    # A workspace still in use either holds work of its own or changed within the hour
+    if [[ -n $(jj -R "$main" --ignore-working-copy log --no-graph -r "$commit & committer_date(after:\"1 hour ago\")" -T '"x"' 2>/dev/null) ]]; then
+      continue
+    fi
+    if ! own=$(jj -R "$main" --ignore-working-copy log --no-graph -r "(::$commit ~ ::(trunk() | (working_copies() ~ $commit))) ~ (empty() & description(exact:\"\"))" -T '"x"' 2>/dev/null) || [[ -n $own ]]; then
+      continue
+    fi
+    echo "- workspace $name at $path: no work of its own and idle for over an hour, so remove it once no session runs there"
+  done < <(jj -R "$main" --ignore-working-copy workspace list -T 'name ++ "\t" ++ target.commit_id() ++ "\n"' 2>/dev/null)
+
+  mapfile -t keep <<<"${AGENTS_HOOK_KEEP_BOOKMARKS-main}"
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    for kept in "${keep[@]}"; do
+      [[ $name != "$kept" ]] || continue 2
+    done
+    echo "- bookmark $name: forget it with jj bookmark forget $name once its work has landed"
+  done < <(jj -R "$main" --ignore-working-copy bookmark list -T 'if(remote, "", name ++ "\n")' 2>/dev/null | sort -u)
+}
+
+# Print leftovers in the session's repo when they changed since the session last saw them, failing when there's nothing new
+tidy_stop() {
+  local state=$1 cwd=$2 report last=""
+  [[ -n $cwd ]] || return 1
+  report=$(tidy_report "$cwd")
+  [[ ! -f $state.tidy ]] || last=$(<"$state.tidy")
+  if [[ -z $report ]]; then
+    rm -f -- "$state.tidy"
+    return 1
+  fi
+  [[ $report != "$last" ]] || return 1
+  printf '%s\n' "$report" >"$state.tidy" || true
+  printf 'Workspaces and bookmarks left behind in this repo:\n%s\n\n' "$report"
+}
+
 # Run .agents/check in each repo the session edited since its last check, printing what failed
 check_stop() {
-  local session=$1 again=$2 state root start checked current changed out rc result=0
+  local session=$1 again=$2 cwd=${3:-} state root start checked current changed out rc result=0
   local -a lines=() from=()
   local -A seen=()
   state=$(state_file "$session") || return 0
-  [[ -f $state ]] || return 0
   find "${state%/*}" -maxdepth 1 -type f -mtime +2 -delete 2>/dev/null || true
+  if [[ ! -f $state ]]; then
+    if tidy_stop "$state" "$cwd"; then
+      return "$warn"
+    fi
+    return 0
+  fi
 
   while IFS=$'\t' read -r root start checked; do
     # Parallel edits can watch a repo twice, and the first line holds the earliest commit
@@ -1109,6 +1253,11 @@ check_stop() {
     printf '%s\n' "${lines[@]}" >"$state.tmp" && mv -f -- "$state.tmp" "$state"
   else
     rm -f -- "$state"
+  fi
+
+  # Leftovers are for the user, so a failure that sends the agent back leaves them for the next turn
+  if ((result != block)) && tidy_stop "$state" "$cwd"; then
+    result=$warn
   fi
   return "$result"
 }
@@ -1180,7 +1329,7 @@ claude() {
       ;;
     Stop:*)
       value=$(jq -r '.stop_hook_active // false' <<<"$input")
-      value=$(check_stop "$session" "$value") || rc=$?
+      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
       case $rc in
         0) ;;
         "$block")
@@ -1195,8 +1344,94 @@ claude() {
   esac
 }
 
+# Print the files an apply_patch body adds, updates, deletes or moves to
+patch_files() {
+  local line
+  while IFS= read -r line; do
+    case $line in
+      '*** Add File: '* | '*** Update File: '* | '*** Delete File: '*) echo "${line#*File: }" ;;
+      '*** Move to: '*) echo "${line#'*** Move to: '}" ;;
+    esac
+  done <<<"$1"
+}
+
+# Print the lines a patch removes (-) or adds (+), without their markers
+patch_side() {
+  local line
+  while IFS= read -r line; do
+    case $line in
+      '--- '* | '+++ '*) ;;
+      "$2"*) echo "${line:1}" ;;
+    esac
+  done <<<"$1"
+}
+
+# Run a PreToolUse check for Codex, which can't ask from a hook, so an ask is refused with what to tell the user
+codex_pre() {
+  local reason rc=0
+  reason=$("$@" 2>&1 >/dev/null) || rc=$?
+  case $rc in
+    0) ;;
+    "$ask")
+      reason+=$'\n'"Codex hooks can't ask for approval, so tell the user what you need and let them do it."
+      jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
+      exit 0
+      ;;
+    *)
+      [[ -z $reason ]] || printf '%s\n' "$reason" >&2
+      exit "$rc"
+      ;;
+  esac
+}
+
+# Codex: read the hook JSON, which follows Claude Code's, where shell commands and apply_patch bodies arrive as tool_input.command
+codex() {
+  local input event tool cwd session value file old new rc=0
+  local -a files=()
+  input=$(cat)
+  event=$(jq -r '.hook_event_name // ""' <<<"$input")
+  tool=$(jq -r '.tool_name // ""' <<<"$input")
+  cwd=$(jq -r '.cwd // ""' <<<"$input")
+  session=$(jq -r '.session_id // ""' <<<"$input")
+  value=$(jq -r '.tool_input.command // ""' <<<"$input")
+  [[ -n $cwd ]] || cwd=$PWD
+  [[ $tool != apply_patch ]] || mapfile -t files < <(patch_files "$value")
+  case $event:$tool in
+    PreToolUse:Bash)
+      [[ -n $value ]] || return 0
+      codex_pre check_bash "$cwd" "$value"
+      ;;
+    PreToolUse:apply_patch)
+      old=$(patch_side "$value" -)
+      new=$(patch_side "$value" +)
+      for file in "${files[@]}"; do
+        codex_pre check_write "$cwd" "$file" "$old" "$new"
+      done
+      for file in "${files[@]}"; do
+        watch_edit "$session" "$cwd" "$file"
+      done
+      ;;
+    PostToolUse:apply_patch)
+      for file in "${files[@]}"; do
+        check_edit "$cwd" "$file"
+      done
+      ;;
+    Stop:*)
+      value=$(jq -r '.stop_hook_active // false' <<<"$input")
+      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
+      case $rc in
+        0) ;;
+        # A blocked Stop sends the reason back to the agent as a new prompt
+        "$block") jq -n --arg reason "$value" '{decision: "block", reason: $reason}' ;;
+        "$warn") jq -n --arg message "$value" '{systemMessage: $message}' ;;
+        *) return "$rc" ;;
+      esac
+      ;;
+  esac
+}
+
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | claude:1) ;;
+  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1210,8 +1445,9 @@ set +e
     write) check_write "$2" "$3" "${@:4}" ;;
     read) check_read "$2" "$3" ;;
     watch) watch_edit "$2" "$3" "$4" ;;
-    stop) check_stop "$2" "$3" >&2 ;;
+    stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
     claude) claude ;;
+    codex) codex ;;
   esac
 )
 status=$?
