@@ -153,6 +153,9 @@ in
         endpoint = lib.mkDefault cfg.t3code.endpoint;
         token_file = lib.mkDefault tokenFile;
         cleanup_token_file = lib.mkDefault cleanupTokenFile;
+
+        # T3 Code hides threads with this tag, and their notifications, through hiddenThreadTags
+        thread_tag = lib.mkDefault "mira_review";
       };
     };
 
