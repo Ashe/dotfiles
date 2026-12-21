@@ -389,11 +389,11 @@
     "mira-t3": {
       "flake": false,
       "locked": {
-        "lastModified": 1797873970,
-        "narHash": "sha256-6bAd8/4xTtpPqcKZtfLM25k8dUJ646gywe+W0WxM448=",
+        "lastModified": 1797889995,
+        "narHash": "sha256-ShqpjH0im41N7WsQ3rtNMrPiSBSp+1a++QIrDIUqU5g=",
         "owner": "luvcie",
         "repo": "mira-t3",
-        "rev": "b984ba6ef3eeda156eeeeb9c6e47e30e776b7ac0",
+        "rev": "795e7e001b3560ba91a4d9c87fa21e95fe66c370",
         "type": "github"
       },
       "original": {
