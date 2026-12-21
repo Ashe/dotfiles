@@ -25,8 +25,8 @@ Scripts live in `.agents/lib/` of the checkout you're in. Call that `$LIB` and t
    - Ask about a specific package: answer with its changelog for the exact version range.
    - Show the full version table.
    - Optional research: look through the added modules and the new nixpkgs packages that resemble what the user runs, read their descriptions and upstream pages, and suggest a few worth trying, each with one line on why and the option or package to use. Only when asked.
-   - "Update and push to origin once verified", "Update without pushing", "Update only some inputs" or "Not now".
-6. On an update choice, read `.agents/skills/update/SKILL.md` and follow it, handing over: the candidate lock path, the `flake.nix` and `flake.lock` hashes it was resolved from, the inputs, the push answer, and the summary you already made.
+   - "Update and open a pull request once verified", "Update without a pull request", "Update only some inputs" or "Not now".
+6. On an update choice, read `.agents/skills/update/SKILL.md` and follow it, handing over: the candidate lock path, the `flake.nix` and `flake.lock` hashes it was resolved from, the inputs, the pull request answer, and the summary you already made.
 
 ## Format
 

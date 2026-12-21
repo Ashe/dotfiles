@@ -156,13 +156,13 @@ case $cmd in
       got=$(jj log -r @- --no-graph -T commit_id)
       case $got in
         "$1"*) echo "$2 is on $got" ;;
-        *) echo "$2 is on $got, expected $1: is it pushed to origin main?" >&2; exit 4 ;;
+        *) echo "$2 is on $got, expected $1: is it merged into origin main?" >&2; exit 4 ;;
       esac
     ' "$1" "$host"
     case $code in
       0) finish 0 "$host synced to $1" ;;
       3) finish 3 "$host has uncommitted work in @, nothing changed" ;;
-      4) finish 4 "$host isn't on $1 after syncing: is it pushed to origin main?" ;;
+      4) finish 4 "$host isn't on $1 after syncing: is it merged into origin main?" ;;
       "") finish 2 "sync on $host never reported an exit, so the connection failed" ;;
       *) finish 2 "sync failed on $host with exit $code" ;;
     esac
