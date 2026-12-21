@@ -8,7 +8,7 @@ warn=4
 ask=5
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> | claude" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude" >&2
   exit 1
 }
 
@@ -1132,14 +1132,72 @@ watch_edit() {
   return 0
 }
 
+# Print the workspaces and bookmarks left behind in the repo holding a folder, when the module lists that repo
+tidy_report() {
+  local root main repo name commit path own kept listed=false
+  local -a keep=()
+  root=$(jj_root "$1") || return 0
+  main=$(jj -R "$root" --ignore-working-copy workspace root --name default 2>/dev/null) || return 0
+  while IFS= read -r repo; do
+    [[ -n $repo && $repo -ef $main ]] && listed=true
+  done <<<"${AGENTS_HOOK_TIDY_REPOS:-}"
+  $listed || return 0
+
+  while IFS=$'\t' read -r name commit; do
+    [[ -n $name && $name != default ]] || continue
+    path=$(jj -R "$main" --ignore-working-copy workspace root --name "$name" 2>/dev/null) || path=""
+    if [[ -z $path || ! -d $path ]]; then
+      echo "- workspace $name: its folder ${path:-(unknown)} is gone, so forget it with jj workspace forget $name"
+      continue
+    fi
+    # A workspace still in use either holds work of its own or changed within the hour
+    if [[ -n $(jj -R "$main" --ignore-working-copy log --no-graph -r "$commit & committer_date(after:\"1 hour ago\")" -T '"x"' 2>/dev/null) ]]; then
+      continue
+    fi
+    if ! own=$(jj -R "$main" --ignore-working-copy log --no-graph -r "(::$commit ~ ::(trunk() | (working_copies() ~ $commit))) ~ (empty() & description(exact:\"\"))" -T '"x"' 2>/dev/null) || [[ -n $own ]]; then
+      continue
+    fi
+    echo "- workspace $name at $path: no work of its own and idle for over an hour, so remove it once no session runs there"
+  done < <(jj -R "$main" --ignore-working-copy workspace list -T 'name ++ "\t" ++ target.commit_id() ++ "\n"' 2>/dev/null)
+
+  mapfile -t keep <<<"${AGENTS_HOOK_KEEP_BOOKMARKS-main}"
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    for kept in "${keep[@]}"; do
+      [[ $name != "$kept" ]] || continue 2
+    done
+    echo "- bookmark $name: forget it with jj bookmark forget $name once its work has landed"
+  done < <(jj -R "$main" --ignore-working-copy bookmark list -T 'if(remote, "", name ++ "\n")' 2>/dev/null | sort -u)
+}
+
+# Print leftovers in the session's repo when they changed since the session last saw them, failing when there's nothing new
+tidy_stop() {
+  local state=$1 cwd=$2 report last=""
+  [[ -n $cwd ]] || return 1
+  report=$(tidy_report "$cwd")
+  [[ ! -f $state.tidy ]] || last=$(<"$state.tidy")
+  if [[ -z $report ]]; then
+    rm -f -- "$state.tidy"
+    return 1
+  fi
+  [[ $report != "$last" ]] || return 1
+  printf '%s\n' "$report" >"$state.tidy" || true
+  printf 'Workspaces and bookmarks left behind in this repo:\n%s\n\n' "$report"
+}
+
 # Run .agents/check in each repo the session edited since its last check, printing what failed
 check_stop() {
-  local session=$1 again=$2 state root start checked current changed out rc result=0
+  local session=$1 again=$2 cwd=${3:-} state root start checked current changed out rc result=0
   local -a lines=() from=()
   local -A seen=()
   state=$(state_file "$session") || return 0
-  [[ -f $state ]] || return 0
   find "${state%/*}" -maxdepth 1 -type f -mtime +2 -delete 2>/dev/null || true
+  if [[ ! -f $state ]]; then
+    if tidy_stop "$state" "$cwd"; then
+      return "$warn"
+    fi
+    return 0
+  fi
 
   while IFS=$'\t' read -r root start checked; do
     # Parallel edits can watch a repo twice, and the first line holds the earliest commit
@@ -1195,6 +1253,11 @@ check_stop() {
     printf '%s\n' "${lines[@]}" >"$state.tmp" && mv -f -- "$state.tmp" "$state"
   else
     rm -f -- "$state"
+  fi
+
+  # Leftovers are for the user, so a failure that sends the agent back leaves them for the next turn
+  if ((result != block)) && tidy_stop "$state" "$cwd"; then
+    result=$warn
   fi
   return "$result"
 }
@@ -1266,7 +1329,7 @@ claude() {
       ;;
     Stop:*)
       value=$(jq -r '.stop_hook_active // false' <<<"$input")
-      value=$(check_stop "$session" "$value") || rc=$?
+      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
       case $rc in
         0) ;;
         "$block")
@@ -1282,7 +1345,7 @@ claude() {
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | claude:1) ;;
+  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | stop:4 | claude:1) ;;
   *) usage ;;
 esac
 
@@ -1296,7 +1359,7 @@ set +e
     write) check_write "$2" "$3" "${@:4}" ;;
     read) check_read "$2" "$3" ;;
     watch) watch_edit "$2" "$3" "$4" ;;
-    stop) check_stop "$2" "$3" >&2 ;;
+    stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
     claude) claude ;;
   esac
 )

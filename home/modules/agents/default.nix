@@ -28,6 +28,8 @@ let
           lib.mapAttrsToList (repo: map (branch: "${repo}\t${branch}")) cfg.protectedBranches
         )
       );
+      AGENTS_HOOK_TIDY_REPOS = lib.concatStringsSep "\n" cfg.tidy.repos;
+      AGENTS_HOOK_KEEP_BOOKMARKS = lib.concatStringsSep "\n" cfg.tidy.keepBookmarks;
     };
     text = builtins.readFile ./hook.sh;
   };
@@ -102,6 +104,21 @@ in
         "${config.home.homeDirectory}/.dotfiles-*" = [ "main" ];
       };
       description = "Branches that agents never push to, move or delete in each repo, keyed by a shell glob of the repo's root, since changes reach them through pull requests";
+    };
+    tidy = {
+      repos = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "${config.home.homeDirectory}/.dotfiles" ];
+        description = "Main checkouts whose leftover workspaces and bookmarks the Stop hook reports to sessions working in them";
+      };
+      keepBookmarks = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [
+          "main"
+          "dev"
+        ];
+        description = "Local bookmarks the Stop hook never reports as left behind";
+      };
     };
   };
 
