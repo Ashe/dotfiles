@@ -32,4 +32,4 @@ In step mode, after each step give its short result and ask "Continue" or "Stop"
 
 ## 3. Finish
 
-If the user wanted a summary: whats-new's sections (what's new, big jumps and breaking changes, worth knowing about, also updated, inputs), fixes with their change ids, what was built and what was only reasoned about, review rounds, the pull request and whether it merged, and what switched where (including failed units or a needed reboot). Otherwise, one line saying what was done.
+If the user wanted a summary: whats-new's sections (what's new, big jumps and breaking changes, worth knowing about, also updated, inputs), fixes with their change ids, what was built and what was only reasoned about, the pull request and whether it merged, and what switched where (including failed units or a needed reboot). Otherwise, one line saying what was done.
