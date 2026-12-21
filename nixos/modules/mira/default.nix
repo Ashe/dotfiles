@@ -13,6 +13,7 @@ let
   configDir = "${home}/.config/mira";
   stateDir = "${home}/.local/state/mira";
   tokenFile = "${configDir}/t3code.token";
+  cleanupTokenFile = "${configDir}/t3code-cleanup.token";
   configFile = (pkgs.formats.yaml { }).generate "mira.yaml" cfg.settings;
 
   # Listen on every address only when the firewall lets someone in
@@ -44,6 +45,33 @@ let
           --token-file ${tokenFile}.new >/dev/null
         mv ${tokenFile}.new ${tokenFile}
         echo "Renewed Mira's T3 Code token"
+      fi
+
+      # Deleting threads goes through T3 Code's WebSocket, which the MCP token can't reach
+      renew_cleanup_token() {
+        local issued session
+        issued=$(t3 auth session issue --scope orchestration:read --scope orchestration:operate \
+          --ttl 30d --subject mira-cleanup --label "Mira thread cleanup" --json) || return 1
+        session=$(jq -re .sessionId <<<"$issued") || return 1
+        jq -re .token <<<"$issued" >${cleanupTokenFile}.new || return 1
+        mv ${cleanupTokenFile}.new ${cleanupTokenFile} || return 1
+
+        # Revoke only once the new token is in place, so a failed renewal keeps the old one
+        t3 auth session list --json \
+          | jq -r --arg keep "$session" \
+            '.[] | select(.subject == "mira-cleanup" and .sessionId != $keep) | .sessionId' \
+          | while read -r old; do t3 auth session revoke "$old" >/dev/null || true; done
+        return 0
+      }
+
+      # Without this token Mira still runs and settles its threads, so a failure must not stop it
+      if [ ! -s ${cleanupTokenFile} ] || [ -n "$(find ${cleanupTokenFile} -mtime +6)" ]; then
+        if renew_cleanup_token; then
+          echo "Renewed Mira's T3 Code cleanup token"
+        else
+          rm -f ${cleanupTokenFile}.new
+          echo "Could not renew Mira's T3 Code cleanup token, so finished threads are settled" >&2
+        fi
       fi
 
       mira serve --host ${address} --port ${toString cfg.port} &
@@ -124,6 +152,7 @@ in
       t3code = {
         endpoint = lib.mkDefault cfg.t3code.endpoint;
         token_file = lib.mkDefault tokenFile;
+        cleanup_token_file = lib.mkDefault cleanupTokenFile;
       };
     };
 
