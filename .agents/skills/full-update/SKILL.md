@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # full-update
 
-Run only when the user ran this skill or asked for it in words. If your harness won't invoke it for you, read this file and follow it. Either way that counts as the user asking for everything it chains together: updating the lock, committing, opening a pull request into `main` on `origin`, merging it when it only changes `flake.lock`, and switching, as `AGENTS.md` allows, within the answers below.
+Run only when the user ran this skill or asked for it in words. If your harness won't invoke it for you, read this file and follow it. Either way that counts as the user asking for everything it chains together: updating the lock, committing, opening a pull request into `main` on `origin`, merging it when it only changes `flake.lock`, and switching, as `AGENTS.md` and `CONTRIBUTING.md` allow, within the answers below.
 
 This skill delegates to the others by reading their `SKILL.md` files in `.agents/skills/` and following them, handing over a short context block in the conversation: the answers below, the workspace path, change ids and anything already computed.
 

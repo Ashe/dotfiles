@@ -5,7 +5,7 @@ description: Find out why a dotfiles configuration fails to evaluate, build or s
 
 # fix
 
-Getting back to a working state is the only goal: no refactors, no cleanups, no unrelated improvements. Follow `AGENTS.md` and `docs/`.
+Getting back to a working state is the only goal: no refactors, no cleanups, no unrelated improvements. Follow `AGENTS.md`, `CONTRIBUTING.md` and `docs/`.
 
 You may be handed a context block from another skill (what ran, the failing command, a log excerpt, the change id and the workspace path). Work in that workspace if one is given, or in the one you're already working in (`cd "$WS" && ...`, scripts with `-C "$WS"`). If you have neither, or were given the main checkout `~/.dotfiles` itself, reproduce there, then make your own workspace for the fix as `docs/agent-workspaces.md` says, based on the change that fails (usually `--base default@-`). If the failure comes from uncommitted edits in `~/.dotfiles`' `@`, ask the user whether to fix them there instead, and if they say no, stop and report the cause. Scripts live in `.agents/lib/` of the checkout you started in (`$LIB`). Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
 

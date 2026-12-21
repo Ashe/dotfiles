@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # update
 
-Run only when the user ran this skill, asked for a flake update in words, or a skill they ran handed over to it. If your harness won't invoke it for you, read this file and follow it. Running the skill, or being handed over to, counts as the user asking to update `flake.lock`, commit and open a pull request into `main` on `origin`, and to merge it when it only changes `flake.lock`, as `AGENTS.md` allows. A request in words covers only what it says: "update the flake" means update, verify and commit, so ask before opening a pull request or switching. Follow `AGENTS.md` and `docs/` throughout: they win over anything here.
+Run only when the user ran this skill, asked for a flake update in words, or a skill they ran handed over to it. If your harness won't invoke it for you, read this file and follow it. Running the skill, or being handed over to, counts as the user asking to update `flake.lock`, commit and open a pull request into `main` on `origin`, and to merge it when it only changes `flake.lock`, as `AGENTS.md` and `CONTRIBUTING.md` allow. A request in words covers only what it says: "update the flake" means update, verify and commit, so ask before opening a pull request or switching. Follow `AGENTS.md`, `CONTRIBUTING.md` and `docs/` throughout: they win over anything here.
 
 Scripts live in `.agents/lib/` of the checkout you started in. Call that `$LIB`. Pass the workspace with `-C` to the scripts that take it (`verify.sh`, `update-report.sh`, `outputs.sh`, `switch.sh`), and run every other command from inside it (`cd <workspace> && ...`). Shell variables and `cd` may not carry over between your commands, so substitute literal paths for `$LIB`, `$REPO`, `$WS` and the like.
 
