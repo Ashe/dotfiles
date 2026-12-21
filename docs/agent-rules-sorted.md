@@ -1,0 +1,64 @@
+# Sorting the AGENTS.md rules
+
+Where each rule in [`AGENTS.md`](../AGENTS.md) should live, so that `AGENTS.md` keeps only judgment calls. This only records the decision: later tickets write the hooks, permission rules and skills, then trim `AGENTS.md` and delete this file.
+
+- **Keep:** a judgment call an agent has to make itself, kept in `AGENTS.md` as one short line.
+- **Hook:** mechanical, so the harness checks or does it on every tool call or at the end of a turn.
+- **Permission:** a command or path that is always allowed, always asked about or always refused.
+- **Skill:** a procedure, loaded when the work needs it. Personal ones, which work in any of Ashe's repos, go in the ai repo. Dotfiles-only ones stay in `.agents/skills`.
+- **Remove:** a relic of the old workflow, or something a script or skill already enforces.
+- **Move:** belongs in another file, and stays in `AGENTS.md` until that file holds it, so a trim never drops it first.
+- **Stub:** a one-line reminder kept in `AGENTS.md` for harnesses without hooks.
+
+Hooks and permission rules are per harness, so each one is written for every harness that runs here (Claude Code, opencode and whatever T3 Code runs). Where a harness has no hooks, a rule falls back to the skill or Keep line its row names, and a rule that is only a hook keeps a Stub, so no harness loses it.
+
+## Layout
+
+| Rule | Goes to | Notes |
+| --- | --- | --- |
+| Flake outputs (hosts, homes, modules, lib, packages) | Keep | Orientation an agent can't guess, trimmed to the outputs |
+| Modules sit behind `<name>.enable`, every configuration imports all of them, a new module needs registering | Keep | Deciding where a change goes is judgment |
+| Secrets: never decrypt, print, re-key or edit them, never run `nix run .#caddy-ca` | Permission | Deny `sops`, `nix run .#caddy-ca` and edits under `secrets/` and `.sops.yaml` |
+| Secrets: ask the user to add one, guard every use with `config.secrets.available ? <key>` | Keep | Points at `docs/secrets.md` |
+| Agent shells lack `python3`, `jq`, `openssl`, `shellcheck` and `dig`, run them with `nix run --inputs-from .` | Hook, Stub | On a `command not found` for one of them, reply with the `nix run` form. Stub: run them with `nix run --inputs-from . nixpkgs#<pkg>` |
+| Scripts in `.agents/lib` use only standard system tools | Move | Goes to the script-editing rules in `.agents/lib/common.sh`, which only agents editing the scripts need. Stays in `AGENTS.md` until that header holds it |
+| Scripts end with one `result:` line, exit codes, logs in `~/.cache/dotfiles-agents` | Skill | Dotfiles-only: the skills that run the scripts already say how to read them |
+| Never wrap the scripts in `flock` | Remove | The scripts already refuse to run under a caller holding the build lock |
+
+## Hard rules
+
+| Rule | Goes to | Notes |
+| --- | --- | --- |
+| A skill the user runs counts as asking | Keep | Still needed for the permission rules that ask |
+| Test every change | Keep, Skill | Keep one line. `docs/testing.md` becomes a dotfiles-only testing skill |
+| Plan review gate | Skill | Personal, ai repo. A clean-slate reviewer checks the plan and that it matches Ashe's preferences, nothing more |
+| Conformance gate, review rounds, finding outcomes | Remove | The review loop goes. Mira reviews code on the pull request |
+| Agents don't review code, Mira reviews every pull request | Keep | One line |
+| Standing permission to start reviewer agents | Skill | Part of the plan review skill |
+| Change the repo only in your own jj workspace | Permission, Skill, Keep | Ask before edits under `~/.dotfiles/`. Workspace lifecycle becomes a personal skill (ai repo) backed by `workspace.sh` here. Keep the judgment of when the user means work in `~/.dotfiles` itself |
+| Clean up workspaces and branches when the work is done | Hook, Skill | New: after its push the agent forgets its workspace, deletes the folder and forgets any local bookmark it made, and Forgejo deletes the pushed branch on merge, so `jj st` shows only `main` and maybe `dev`. A Stop hook lists leftover `~/.dotfiles-*` workspaces and bookmarks other than `main` and `dev` |
+| jj first, never `git commit`, `git add`, `git checkout`, `git stash`, `git worktree add` | Permission | Deny those, allow read-only `git` and the pull request push |
+| Pass `-m` or `-u` so jj never opens an editor | Hook, Stub | Set `JJ_EDITOR` to fail in agent shells, or refuse `jj describe`, `jj commit` and `jj squash` without them. Stub: pass `-m` or `-u` to jj |
+| Snapshot with `jj st` before any `nix` or `nh` command | Hook, Stub | Run `jj st` in the command's checkout before every `nix` or `nh` call. Stub: run `jj st` before `nix` or `nh` |
+| Hand back a few concise changes, one per logical piece | Keep | Splitting is judgment |
+| Changes reach `main` only through pull requests, never push to `main`, merge, move bookmarks or use `--ignore-immutable` | Permission | Deny pushes to `main`, `jj bookmark set main`, `jj bookmark move main` and `--ignore-immutable`. Allow pushing the agent's own branches and `refs/for/main` |
+| Pull request recipe (`git push origin <change>:refs/for/main -o topic=…`) | Skill | Personal, ai repo, and it ends with the workspace cleanup above |
+| Where a skill says to push `main`, open a pull request instead | Remove | Relic of the old push flow. Fix full-update and the switch skill's remote hosts step instead |
+| `jj git fetch` is always fine | Permission | Allow it |
+| Commit message format, Affected bullet, no attribution | Hook, Keep | A hook checks `<area>: <Verb> <thing>`, no full stop, `-` bullets and no `Co-Authored-By` or `Generated with`, and harness attribution settings are turned off. Keep choosing the area and when Affected applies |
+| Never switch unasked | Permission, Skill | Ask before `nh os switch`, `nh home switch`, `nixos-rebuild`, `switch-to-configuration` and `remote.sh` sync, build and switch. The switch skill (dotfiles-only) learns about a `dev` branch that integrates ready pull requests |
+| Secrets the user types: delete the file in the same command, never print or copy them | Skill | Personal, ai repo |
+| Update `flake.lock` or add inputs only when asked | Permission, Skill | Ask before `nix flake update`, `nix flake lock` and edits to `flake.lock`. The update and full-update skills already hold the procedure |
+| Ask before patching or overriding a package | Keep | What counts as a patch or override is judgment |
+| Comments you write | Keep, Hook | Keep "say why, or write none" and "leave existing comments alone". A hook flags added comments with a semicolon or trailing full stop |
+| Waiting markers | Keep, Skill | Keep when to add one. The format already lives in upstream-patrol |
+| Format touched Nix files with nixfmt, unless they were unformatted before | Hook, Stub | After an edit to a `.nix` file, run nixfmt only if the file passed `nixfmt --check` at `@-`. Stub: nixfmt the Nix files you touch unless they were unformatted before |
+| No hard-wrapped Markdown | Hook, Stub | Warn on consecutive prose lines in an edited `.md` file, never block. Stub: one line per paragraph or list item |
+| Reproduce a broken eval, build or switch first | Skill | The fix skill already starts by reproducing |
+
+## Follow-ups this implies
+
+- Remove `docs/reviewing.md` once the plan review skill exists, and drop the fix skill's conformance gate step.
+- Rewrite `docs/agent-workspaces.md` into the workspace skill: the agent removes its own workspace after pushing, rather than its creator after sign-off.
+- Fix full-update and the switch skill, which still push `main`, and teach the switch skill about `dev`.
+- Add the standard-tools rule to `common.sh`'s header, and only then drop it from `AGENTS.md`.
