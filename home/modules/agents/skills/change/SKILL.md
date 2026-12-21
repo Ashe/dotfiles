@@ -1,6 +1,6 @@
 ---
 name: change
-description: Ashe's definition of done for changing code in any repo - the problem understood and a non-trivial plan checked, the work kept apart from other sessions, tested, through the repo's review and merged, and cleaned up. Use before you start changing files in a repo, and whenever Ashe or an orchestrator says to follow it.
+description: Ashe's definition of done for changing code in any repo - the problem understood and a non-trivial plan checked, the work kept apart from other sessions, tested, through the repo's review and merged, and cleaned up. Use before you first edit files, or run a command that changes them, in a repo, and whenever Ashe or an orchestrator says to follow it.
 ---
 
 # change

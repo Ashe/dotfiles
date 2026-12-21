@@ -28,10 +28,14 @@ How changes to these dotfiles are made, tested and merged, for Ashe and the agen
 
 ## Pull requests
 
-- Changes reach `main` only through pull requests on `origin`, the Forgejo at forge.lab. Agents push them with AGit, a push to `refs/for/main` that opens the pull request without a branch, as the pull-request skill in the agents module describes.
-- Mira, Ashe's review bot, reviews every pull request and merges it once it scores 5/5. Agents don't review code: Mira does that on the pull request.
+- Changes reach `main` only through pull requests on `origin`, the Forgejo at forge.lab. Hand back a few concise changes, one per logical piece.
+- Agents open them with AGit, a push that opens the pull request without a branch and needs no token: `git push origin <tip commit id>:refs/for/main -o topic=<topic> -o title="<title>" -o description="<summary>"`. It takes every change between `main` and the tip and prints the pull request's URL.
+- `<topic>` is short kebab-case and names the pull request, so push again with the same topic to update it, adding `-o force-push=true` since jj rewrites the changes you amend.
+- Push options can't hold newlines, so push a one-line description, then set the full one with `gt pr edit <number> --body-file -` and the text on stdin.
+- Mira, Ashe's review bot, reviews every pull request and merges Ashe's once it scores 5/5. Agents don't review code: Mira does that on the pull request.
+- Mira reviews each push. When its latest review doesn't cover your latest push, or it scored 5/5 and the pull request still hasn't merged, ask it again with `gt pr comment <number> --body '@mira review'`.
+- Once it merges, report Mira's final score as the pull request's review state.
 - One that only changes `flake.lock` needs no review, and the agent that opened it merges it as the [update skill](.agents/skills/update/SKILL.md) says.
-- Hand back a few concise changes, one per logical piece.
 
 ## By area
 

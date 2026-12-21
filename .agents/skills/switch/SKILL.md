@@ -57,4 +57,6 @@ Keep the target, the failing command, the change id, `$REPO` and the last 60 or 
 
 ## Report
 
+When an orchestrator briefed you, end with the one line its brief gives, which for a switch is usually `<ticket> | <machine> switched or not switched | <commit or generation> | blocker: <none, or one line>`.
+
 Say what switched on which machine, the new generation (`nh os info` or the switch output), any failed units, each remote host's health and tls results and what was done about them, and anything that still needs the user, such as a reboot for a new kernel. Say which pull requests `dev` now names, or that it was removed, when it changed. If this machine switched from a workspace whose work isn't in the main checkout's `::@`, say that it now runs work `~/.dotfiles` doesn't have, so a later switch from there drops it, and give the command from `docs/agent-workspaces.md` that brings it in.

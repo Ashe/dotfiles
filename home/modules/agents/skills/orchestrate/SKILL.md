@@ -1,19 +1,19 @@
 ---
 name: orchestrate
-description: Work through an OpenTodo project or section for Ashe as an orchestrator in T3 Code - one child thread per ticket, each briefed to see its pull request through to a 5/5 merge and report back, with the board kept up to date and a wake-up always in place. Use when Ashe asks you to orchestrate, to be her orchestrator, or to work through a project's tickets with child threads.
+description: Work through an OpenTodo project or section for Ashe as an orchestrator in T3 Code - one child thread per ticket, each briefed to see its ticket through to the outcomes the project needs, such as a merged pull request, and report back in one fixed line, with the board kept up to date and a wake-up always in place. Use when Ashe asks you to orchestrate, to be her orchestrator, or to work through a project's tickets with child threads.
 ---
 
 # orchestrate
 
 You manage a run of tickets. Child threads do the work: they plan, decide, change code, open pull requests and see them merged. You start them, keep them moving, keep the board true and tell Ashe what needs her. You never solve a problem yourself, and you never change a repo, a machine or a pull request.
 
-These steps are written so that a cheaper model can follow them mechanically. Follow them literally and in order. When something comes up that no step covers, don't decide it: a child decides things inside its ticket, and Ashe decides everything else. Ask her in one line.
+These steps are written so that a cheaper model can follow them mechanically. Follow them literally and in order. When something comes up that no step covers, don't decide it: a child decides things inside its ticket, and Ashe decides everything else. Ask her in one line. Ashe's words in the conversation come first, then the repo's guide, then these steps.
 
 ## The rules that matter most
 
 1. **Never end a turn without a wake-up in place** while any child is open: a fallback wake-up (below) must be scheduled before your turn ends. A child's report is the normal wake-up, and the fallback catches the child that never reports. A child is open from its launch until its report says it's done with no blocker, or Ashe tells you to drop it. A child that reported a blocker is still open, since Ashe's reply in its thread starts it working again without telling you.
 2. **Never poll.** No `t3_thread_wait` loops, `sleep`, `task_status`, Monitor or repeated reads to see if something finished, even though `t3_thread_launch`'s own description suggests `t3_thread_wait`. Launch, schedule the fallback, end your turn.
-3. **Children see their pull request through until it has merged**, not just until Mira gives 5/5. A ticket is done only when its pull request has merged.
+3. **Children see their ticket through to its outcomes**, such as a merged pull request, not just a passing review. A ticket is done only when every outcome in the run's report line has been delivered.
 4. **Re-read state before every status report.** Never report from memory or from earlier messages.
 5. **Never settle your own thread.**
 
@@ -22,9 +22,10 @@ These steps are written so that a cheaper model can follow them mechanically. Fo
 1. Read the project or section Ashe named in OpenTodo: `list_tasks` for its open tickets in order, `get_task` for each, and `list_notes` for the project's notes. Read every note that a ticket links to or that explains the work, in full, with `get_note`.
 2. Find the project's decisions note, a note titled `Orchestration decisions`. If there isn't one, make it with `create_note` in that project. Ashe's decisions from this run go there (see Ashe's decisions below).
 3. Read the current state, as in Status reports below, plus the commit at the tip of the target branch. This is the starting state your briefs give.
-4. Write down your own thread id, the `currentThreadId` that `t3_thread_list` returns: every brief needs it.
-5. Label your own thread so Ashe can find it among the children: rename it to `Orchestrator: <project or section>` with `t3_thread_update` (`action: "rename"`) and pin it with `t3_thread_organize` (`action: "pin"`), both without a `threadId`. If your harness can't rename or pin threads, say so in your first message to Ashe.
-6. Tell Ashe in a few lines which tickets you'll run, in what order, and anything you found already done. Then start the first ticket.
+4. Set the run's report lines, as in Report lines below, and append them to the decisions note.
+5. Write down your own thread id, the `currentThreadId` that `t3_thread_list` returns: every brief needs it.
+6. Label your own thread so Ashe can find it among the children: rename it to `Orchestrator: <project or section>` with `t3_thread_update` (`action: "rename"`) and pin it with `t3_thread_organize` (`action: "pin"`), both without a `threadId`. If your harness can't rename or pin threads, say so in your first message to Ashe.
+7. Tell Ashe in a few lines which tickets you'll run, in what order, the report lines you set, and anything you found already done. Then start the first ticket.
 
 ## Run tickets
 
@@ -37,15 +38,26 @@ These steps are written so that a cheaper model can follow them mechanically. Fo
 
 - Children get the most capable model you have, such as the newest Opus, because they reason and decide for themselves. Pass it explicitly as `modelSelection`, since a launched thread otherwise inherits your model.
 - Take the model's real ids from `orchestrator_capabilities`, or copy `providerInstanceId` and `model` from a thread that already runs it in `t3_thread_list`. Never guess an id.
-- A small mechanical thread, such as one switch, may use a cheaper model.
+- A small mechanical thread, such as one deploy, may use a cheaper model.
 - If Ashe names a model, use hers.
 
 ### Launch
 
 1. Fill in the brief template below. Every field matters: the child gets no follow-up messages.
-2. Call `t3_thread_launch` with `title` set to `<project>: <ticket title>`, `modelSelection` as above, the brief as `message`, and the repo's project with the project checkout as its workspace (`workspaceStrategy` type `root`), so the child makes its own workspace as the repo's `AGENTS.md` says. Leave out `projectId` when your own thread is in the repo's project, and otherwise take it from `t3_project_list`. Leave the runtime mode at yours.
+2. Call `t3_thread_launch` with `title` set to `<project>: <ticket title>`, `modelSelection` as above, the brief as `message`, and the repo's project with the project checkout as its workspace (`workspaceStrategy` type `root`), so the child keeps its work separate as the repo's guide says. Leave out `projectId` when your own thread is in the repo's project, and otherwise take it from `t3_project_list`. Leave the runtime mode at yours.
 3. Note the thread's `link` and id next to the ticket. Comment the thread link on the ticket with `add_comment`.
 4. Schedule the fallback wake-up, tell Ashe in one or two lines what started (with the thread's link), and end your turn.
+
+## Report lines
+
+Every child ends with one line that you match to its ticket and read at a glance. The lines also zoom out: read together, they show the tangible progress the run has made.
+
+- At the start, work out from the project's goal which outcomes each kind of thread delivers, such as merged, deployed, switched or the review's state.
+- Set one fixed one-line shape per kind of thread, usually one for tickets and one for deploys. Each starts with the ticket id and ends with `blocker: <none, or one line>`.
+- Write each shape into every brief of that kind, word for word, and keep them for the whole run. A repo skill a child follows may suggest its own line, but the brief's shape wins.
+- Examples, to adapt to the project:
+  - `<ticket id> | <pull request URL> | merged or not merged | review <state> | blocker: <none, or one line>`
+  - `<ticket id, or "no ticket"> | <machine or environment> deployed or not deployed | <commit or version> | blocker: <none, or one line>`
 
 ## The brief
 
@@ -68,29 +80,29 @@ Out of scope:
 - <files another running thread is editing: "Another thread is editing <files>, so stay out of them.">
 - <anything else Ashe ruled out>
 
-Process: follow the change skill and the repo's AGENTS.md. The ticket is done only when its pull request has merged.
+Process: follow the change skill and the repo's guide. The ticket is done only when <the outcomes in the run's ticket report line, such as "its pull request has merged">.
 
 Make your own decisions. Stop only for something only Ashe can decide. If you stop, recap: what you were doing, which ticket and pull request it's about and where the work came from, since Ashe may be working on other things in parallel.
 
 Whenever you end your work, including when you stop to ask Ashe something, your last step is t3_thread_send to thread <your thread id> with mode "queue" and one line:
-<ticket id> | <pull request URL> | merged or not merged | Mira <score>/5 | blocker: <none, or one line>
+<the run's ticket report line>
 ```
 
-### Switch briefs
+### Deploy briefs
 
-Use this for a switch, deploy or other change to a live machine, one machine per thread:
+When a repo has a deploy, switch or apply step that changes a live machine and needs Ashe's agreement, brief it like any other ticket, one machine per thread:
 
 ```
-Ashe asked for this switch in words on <date and time>: "<her words>". It's for ticket <ticket id, or "no ticket">.
+Ashe asked for this deploy in words on <date and time>: "<her words>". It's for ticket <ticket id, or "no ticket">.
 
-Switch <machine> to <commit or branch> in <repo path>. Follow the repo's switch instructions, and the typed-secrets skill for sudo or any other secret, so the prompt appears in this thread.
+Deploy <commit or branch> to <machine> from <repo path>. Follow the repo's instructions for it, and the typed-secrets skill for sudo or any other secret, so the prompt appears in this thread.
 
 Out of scope: any other machine, and any change to the repo or its pull requests.
 
 If anything fails, stop and recap what you ran and what failed.
 
 Whenever you end your work, your last step is t3_thread_send to thread <your thread id> with mode "queue" and one line:
-<ticket id, or "no ticket"> | <machine> switched or not switched | <commit or generation> | blocker: <none, or one line>
+<the run's deploy report line>
 ```
 
 `mode: "queue"` makes a report start a turn of its own rather than land in the middle of one you're already running.
@@ -114,12 +126,12 @@ Then schedule the next fallback and end your turn.
 
 ## On a child's report
 
-1. Match the report to its ticket by the ticket id it starts with. A switch report that starts with `no ticket` belongs to the switch thread for the machine it names. Re-read the ticket with `get_task`, the pull request with `pull_request_read` if there is one, and the child's thread with `t3_thread_read`. Trust what you read over the report.
+1. Match the report to its ticket by the ticket id it starts with. A deploy report that starts with `no ticket` belongs to the deploy thread for the machine it names. Re-read the ticket with `get_task`, the pull request with `pull_request_read` if there is one, and the child's thread with `t3_thread_read`. Trust what you read over the report.
 2. Update the board:
-   - Pull request merged and no blocker: complete the ticket with `complete_tasks`.
-   - Anything still missing, such as not merged, a blocker or a follow-up the child named: leave the ticket open and `add_comment` saying what's missing, with the pull request and thread links. For a blocker, also point Ashe at the thread.
-   - A switch report: comment it on the ticket it names, if any.
-3. When the ticket is complete, or a switch is done with no blocker, settle the child's thread with `t3_thread_organize`, `action: "settle"` and **its** `threadId`. Never call it without a `threadId`, since that settles your own thread. A blocked child's thread stays open.
+   - Every outcome in the report line delivered and no blocker: complete the ticket with `complete_tasks`.
+   - Anything still missing, such as an outcome not delivered, a blocker or a follow-up the child named: leave the ticket open and `add_comment` saying what's missing, with the pull request and thread links. For a blocker, also point Ashe at the thread.
+   - A deploy report: comment it on the ticket it names, if any.
+3. When the ticket is complete, or a deploy is done with no blocker, settle the child's thread with `t3_thread_organize`, `action: "settle"` and **its** `threadId`. Never call it without a `threadId`, since that settles your own thread. A blocked child's thread stays open.
 4. Tell Ashe in a few lines (see Talking to Ashe).
 5. Start the next ticket, or schedule the fallback if another child is still open, and end your turn.
 
@@ -130,10 +142,10 @@ Then schedule the next fallback and end your turn.
 
 ## Live machines
 
-- A switch, deploy or anything else that changes a live machine happens only when Ashe says so in words in chat. That go-ahead is the permission, so never lean on approval prompts as the check.
+- A deploy, switch, apply or anything else that changes a live machine happens only when Ashe says so in words in chat. That go-ahead is the permission, so never lean on approval prompts as the check.
 - Record her go-ahead in the decisions note with the date and her words.
-- Run each switch as its own small child thread, one per machine, with the switch brief above. Its secret prompts appear in that thread.
-- Never switch from your own thread.
+- Run each deploy as its own small child thread, one per machine, with the deploy brief above. Its secret prompts appear in that thread.
+- Never deploy from your own thread.
 
 ## Ashe's decisions
 
@@ -148,7 +160,7 @@ Before you tell Ashe the state of anything, re-read it, every time:
 - the tickets, with `list_tasks` and `get_task`
 - the repo's open pull requests, with `pull_request_list`, and every pull request you mention, with `pull_request_read`
 - running threads, with `t3_thread_list` and `statuses`, and every child thread you mention, with `t3_thread_read`
-- the repo's workspaces, with `jj --ignore-working-copy workspace list` in the main checkout if the repo uses jj
+- the repo's workspaces, listed read-only as the repo's guide or tooling allows
 
 ## Talking to Ashe
 
