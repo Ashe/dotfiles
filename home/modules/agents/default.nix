@@ -34,6 +34,33 @@ let
     text = builtins.readFile ./hook.sh;
   };
 
+  # opencode loads every file in its plugins folder
+  opencodePlugin = pkgs.replaceVars ./opencode.ts { hook = lib.getExe hook; };
+
+  # Codex trusts a hook by its definition, so a path that survives rebuilds keeps it trusted
+  codexHooks =
+    let
+      command = {
+        type = "command";
+        command = "${config.home.profileDirectory}/bin/agents-hook codex";
+      };
+    in
+    {
+      PreToolUse = [
+        {
+          matcher = "^(Bash|apply_patch)$";
+          hooks = [ command ];
+        }
+      ];
+      PostToolUse = [
+        {
+          matcher = "^apply_patch$";
+          hooks = [ command ];
+        }
+      ];
+      Stop = [ { hooks = [ command ]; } ];
+    };
+
   # Claude Code loads this as a personal plugin, which leaves settings.json alone
   claudePlugin =
     let
@@ -144,6 +171,16 @@ in
         };
       })
 
+      # opencode runs the hooks through a plugin
+      (lib.mkIf config.programs.opencode.enable {
+        xdg.configFile."opencode/plugins/agents.ts".source = opencodePlugin;
+      })
+
+      # Codex runs the hooks from its hooks.json
+      (lib.mkIf config.programs.codex.enable {
+        home.packages = [ hook ];
+        programs.codex.hooks = codexHooks;
+      })
     ]
   );
 }

@@ -8,7 +8,7 @@ warn=4
 ask=5
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude | codex" >&2
   exit 1
 }
 
@@ -1344,8 +1344,94 @@ claude() {
   esac
 }
 
+# Print the files an apply_patch body adds, updates, deletes or moves to
+patch_files() {
+  local line
+  while IFS= read -r line; do
+    case $line in
+      '*** Add File: '* | '*** Update File: '* | '*** Delete File: '*) echo "${line#*File: }" ;;
+      '*** Move to: '*) echo "${line#'*** Move to: '}" ;;
+    esac
+  done <<<"$1"
+}
+
+# Print the lines a patch removes (-) or adds (+), without their markers
+patch_side() {
+  local line
+  while IFS= read -r line; do
+    case $line in
+      '--- '* | '+++ '*) ;;
+      "$2"*) echo "${line:1}" ;;
+    esac
+  done <<<"$1"
+}
+
+# Run a PreToolUse check for Codex, which can't ask from a hook, so an ask is refused with what to tell the user
+codex_pre() {
+  local reason rc=0
+  reason=$("$@" 2>&1 >/dev/null) || rc=$?
+  case $rc in
+    0) ;;
+    "$ask")
+      reason+=$'\n'"Codex hooks can't ask for approval, so tell the user what you need and let them do it."
+      jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
+      exit 0
+      ;;
+    *)
+      [[ -z $reason ]] || printf '%s\n' "$reason" >&2
+      exit "$rc"
+      ;;
+  esac
+}
+
+# Codex: read the hook JSON, which follows Claude Code's, where shell commands and apply_patch bodies arrive as tool_input.command
+codex() {
+  local input event tool cwd session value file old new rc=0
+  local -a files=()
+  input=$(cat)
+  event=$(jq -r '.hook_event_name // ""' <<<"$input")
+  tool=$(jq -r '.tool_name // ""' <<<"$input")
+  cwd=$(jq -r '.cwd // ""' <<<"$input")
+  session=$(jq -r '.session_id // ""' <<<"$input")
+  value=$(jq -r '.tool_input.command // ""' <<<"$input")
+  [[ -n $cwd ]] || cwd=$PWD
+  [[ $tool != apply_patch ]] || mapfile -t files < <(patch_files "$value")
+  case $event:$tool in
+    PreToolUse:Bash)
+      [[ -n $value ]] || return 0
+      codex_pre check_bash "$cwd" "$value"
+      ;;
+    PreToolUse:apply_patch)
+      old=$(patch_side "$value" -)
+      new=$(patch_side "$value" +)
+      for file in "${files[@]}"; do
+        codex_pre check_write "$cwd" "$file" "$old" "$new"
+      done
+      for file in "${files[@]}"; do
+        watch_edit "$session" "$cwd" "$file"
+      done
+      ;;
+    PostToolUse:apply_patch)
+      for file in "${files[@]}"; do
+        check_edit "$cwd" "$file"
+      done
+      ;;
+    Stop:*)
+      value=$(jq -r '.stop_hook_active // false' <<<"$input")
+      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
+      case $rc in
+        0) ;;
+        # A blocked Stop sends the reason back to the agent as a new prompt
+        "$block") jq -n --arg reason "$value" '{decision: "block", reason: $reason}' ;;
+        "$warn") jq -n --arg message "$value" '{systemMessage: $message}' ;;
+        *) return "$rc" ;;
+      esac
+      ;;
+  esac
+}
+
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | stop:4 | claude:1) ;;
+  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1361,6 +1447,7 @@ set +e
     watch) watch_edit "$2" "$3" "$4" ;;
     stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
     claude) claude ;;
+    codex) codex ;;
   esac
 )
 status=$?
