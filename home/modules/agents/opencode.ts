@@ -4,7 +4,7 @@ import { isAbsolute, join } from "node:path"
 
 const hook = "@hook@"
 
-// agents-hook maps its internal codes to these exits: 0 allows, 1 warns, 2 blocks and 3 asks
+// agents-hook maps its internal codes to these exits: 0 allows, 1 warns and 2 blocks
 function run(args: string[]): Promise<{ code: number; message: string }> {
   return new Promise((resolve) => {
     execFile(hook, args, { maxBuffer: 1 << 24 }, (error: any, _stdout: string, stderr: string) => {
@@ -14,23 +14,10 @@ function run(args: string[]): Promise<{ code: number; message: string }> {
   })
 }
 
-// Edits arrive as unified diffs, and the hook compares the removed lines with the added ones
-function sides(patch: string): [string, string] {
-  const removed: string[] = []
-  const added: string[] = []
-  for (const line of patch.split("\n")) {
-    if (line.startsWith("--- ") || line.startsWith("+++ ")) continue
-    if (line.startsWith("-")) removed.push(line.slice(1))
-    else if (line.startsWith("+")) added.push(line.slice(1))
-  }
-  return [removed.join("\n"), added.join("\n")]
-}
-
 export default {
   id: "agents",
   async setup(ctx: any) {
     const cwd: string = ctx.location.directory
-    const asks = new Map<string, string>()
     const edits = new Map<string, string[]>()
     const sentBack = new Set<string>()
 
@@ -43,34 +30,19 @@ export default {
       const dir = typeof workdir === "string" ? (isAbsolute(workdir) ? workdir : join(cwd, workdir)) : cwd
       const result = await run(["bash", dir, command])
       if (result.code === 2) throw new Error(result.message)
-      if (result.code === 3) asks.set(event.id, result.message || "The agents hook asks for approval")
     })
 
-    // The permission check runs after execute.before with the call's id, and is where opencode can ask
+    // Edits and reads are refused in the permission check, which sees every path a tool touches
     await ctx.permission.hook("evaluate", async (event: any) => {
       const id: string | undefined = event.source?.id
       const resources: string[] = [...(event.resources ?? [])]
-      if (event.action === "shell") {
-        if (!id || !asks.has(id)) return
-        event.effect = "ask"
-        event.message = asks.get(id)
-        asks.delete(id)
-        return
-      }
       if (event.action === "edit") {
-        const patches = new Map<string, string>()
-        for (const file of event.metadata?.files ?? []) patches.set(file.file, String(file.patch ?? ""))
         for (const path of resources) {
-          const patch = patches.get(path)
-          const result = await run(patch === undefined ? ["write", cwd, path] : ["write", cwd, path, ...sides(patch)])
+          const result = await run(["write", cwd, path])
           if (result.code === 2) {
             event.effect = "deny"
             event.message = result.message
             return
-          }
-          if (result.code === 3) {
-            event.effect = "ask"
-            event.message = result.message || "The agents hook asks for approval"
           }
         }
         for (const path of resources) await run(["watch", event.sessionID, cwd, path])

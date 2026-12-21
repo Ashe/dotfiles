@@ -20,6 +20,7 @@ Run these in the checkout being tested, which for your own work is your workspac
 - Build a package: `nix build .#<pkg> --no-link`
 - Quick check: `.agents/check` evaluates every output and runs `nixfmt --check` on the Nix files changed since `--from` (by default where `@` forked from `trunk()`), and does nothing when nothing changed. The agents module's Stop hook runs it after a turn that edited the repo. It never builds, so it doesn't replace the builds above.
 - Checks: `.agents/lib/verify.sh` runs `nix flake check`, evaluates every configuration and lists what would build locally, without building anything.
+- Long test matrices: put them in a script file in your scratch directory and run the file, so the commands the user sees stay readable.
 - Builds: `.agents/lib/verify.sh --build <names>` only evaluates and builds those. Names are comma-separated outputs, `local` (this machine's) or `all` (every output for this machine's system). Add `--list` to print the names it would build and stop. Naming artemis just notes that it was skipped.
 
 `artemis` is aarch64-darwin, so eval it but don't build it. nh's package diff compares against this machine, so it only means something for `tomoe` and `ashe@tomoe`. Run only one system or home build at a time to keep memory free, even across workspaces.
