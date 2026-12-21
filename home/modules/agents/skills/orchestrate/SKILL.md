@@ -67,13 +67,7 @@ Out of scope:
 - <files another running thread is editing: "Another thread is editing <files>, so stay out of them.">
 - <anything else Ashe ruled out>
 
-Process:
-- Follow the repo's AGENTS.md, including your own workspace.
-- Use the plan-review skill for your plan.
-- Test as the repo asks.
-- Open a pull request as the pull-request skill says and watch it.
-- Iterate until Mira gives 5/5 **and the pull request has merged**. Post `@mira review` if the merge needs a trigger.
-- Then remove your workspace and forget your bookmarks.
+Process: follow the change skill and the repo's AGENTS.md. The ticket is done only when its pull request has merged.
 
 Make your own decisions. Stop only for something only Ashe can decide. If you stop, recap: what you were doing, which ticket and pull request it's about and where the work came from, since Ashe may be working on other things in parallel.
 
