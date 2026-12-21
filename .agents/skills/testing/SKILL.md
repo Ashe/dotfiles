@@ -1,4 +1,9 @@
-# Testing
+---
+name: testing
+description: Test a dotfiles change before handing it back - what it reaches, the eval and build commands, verifying a flake update, and comparing refactors that should change nothing. Use before handing back any change, and when a skill asks you to verify.
+---
+
+# testing
 
 Test a change by evaluating every configuration it reaches and building every x86_64-linux one it reaches. A change isn't ready to hand back until this passes. A change that reaches no configuration, such as one to docs, needs no build. A change that only touches `flake.lock` follows [After a flake update](#after-a-flake-update) instead.
 
@@ -7,11 +12,12 @@ Test a change by evaluating every configuration it reaches and building every x8
 - Every configuration imports every module of its kind, so a module change means evaluating all NixOS or all home configurations and building the ones that enable it.
 - A host file reaches only that host. A `lib` change reaches everything.
 - Only `ashe@tomoe` (ladybird) and `tomoe` (mira, through the mira module) use `packages`, so a package change is tested by building it directly, plus the configuration that uses it.
-- `.agents/lib` reaches no configuration but still needs testing. Lint changed scripts with `nix run --inputs-from . nixpkgs#shellcheck -- -x <scripts>` from `.agents/lib`, so `source common.sh` resolves. Its `.nix` files are only loaded by the scripts, so test one by running a script that loads it, and format it like any Nix file. Then run what you changed, except that commands that switch, push, need sudo or change a remote host (such as `remote.sh <host> sync` and `remote.sh <host> build`) only run when the user asks. The rules for editing the scripts are comments in `common.sh`, and `AGENTS.md` says how to run them.
+- `.agents/lib` reaches no configuration but still needs testing. Lint changed scripts with `nix run --inputs-from . nixpkgs#shellcheck -- -x <scripts>` from `.agents/lib`, so `source common.sh` resolves. Its `.nix` files are only loaded by the scripts, so test one by running a script that loads it, and format it like any Nix file. Then run what you changed, except that commands that switch, push, need sudo or change a remote host (such as `remote.sh <host> sync` and `remote.sh <host> build`) only run when the user asks. The rules for editing the scripts are comments in `common.sh`.
+- Scripts in `.agents/lib` end with one `result:` line, so read that line rather than cutting their output with `tail`. They exit 0 when everything passed, 1 when what they checked failed or was refused, 2 on a usage or tool error, and 3 or more as their usage line says. The ones that build take the shared build lock themselves, so never wrap them in `flock`. Their logs and scratch files go in a run dir under `~/.cache/dotfiles-agents`, pruned after 3 days.
 
 ## Commands
 
-Run these in the checkout being tested, which for your own work is your workspace, as [agent workspaces](agent-workspaces.md) says.
+Run these in the checkout being tested, which for your own work is your workspace, as [agent workspaces](../../../docs/agent-workspaces.md) says.
 
 - Eval a host: `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
 - Eval a home: `nix eval '.#homeConfigurations."<name>".activationPackage.drvPath'`

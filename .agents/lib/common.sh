@@ -1,6 +1,7 @@
 # Shared helpers for the flake skills' scripts, sourced rather than run
 # shellcheck shell=bash
 # These scripts use flock, /proc and GNU tools, so they only run on Linux
+# Use only standard system tools (coreutils, findutils, util-linux, hostname, grep, sed, awk, diffutils, curl, ssh, git, jj, nix, nh, sudo, and systemd's tools on remote hosts), since agent shells lack python3, jq, openssl and dig
 
 # Every script ends through finish, die or an unexpected failure, and _on_exit turns each into one result line
 # Exit codes: 0 ok, 1 what was checked failed or was refused, 2 usage or tool error, 3 and up as the script's usage says
