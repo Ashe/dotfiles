@@ -1,14 +1,12 @@
 # Harness-neutral checks for coding agents, with a thin adapter per harness
 
-# Exit 0 allows, exit 2 blocks or reports and exit 3 asks the user, so checks use other codes internally to tell those from a failing tool
+# Exit 0 allows and exit 2 blocks or reports, so checks use other codes internally to tell those from a failing tool
 block=3
 # A Stop check that reports without blocking, so the agent isn't sent back to fix it
 warn=4
-# A check that lets the tool run only once the user approves it
-ask=5
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> [<old text> <new text>] | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude | codex" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | watch <session> <cwd> <file> | stop <session> <again> [<cwd>] | claude | codex" >&2
   exit 1
 }
 
@@ -222,11 +220,6 @@ path_words() {
   return 0
 }
 
-# Lines of flake.nix that declare inputs or point them somewhere
-input_lines() {
-  grep -E '(^|[^[:alnum:]_-])((url|follows|flake)[[:space:]]*=|inputs[[:space:]]*[=.])' <<<"$1" || true
-}
-
 # Drop a wrapper and its options from words, given the options that take a value
 skip_options() {
   local valued=" $1 "
@@ -322,7 +315,7 @@ scan_words() {
   path_words
   for word in "${checked[@]}" "${targets[@]}"; do
     if secret_word "$word"; then
-      denied+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
+      secret+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
       break
     fi
   done
@@ -356,18 +349,14 @@ scan_words() {
       done
       ;;
   esac
-  for word in "${targets[@]}"; do
-    if [[ $remote == false ]]; then
+  if [[ $remote == false ]]; then
+    for word in "${targets[@]}"; do
       path=$(resolve "$word" "$dir") || continue
-    else
-      path=$word
-    fi
-    if [[ $remote == false ]] && secret_file "$path"; then
-      denied+=("$program writes $word, which holds or configures secrets")
-    elif [[ ${path##*/} == flake.lock ]]; then
-      asked+=("$program writes $word, which pins the flake's inputs")
-    fi
-  done
+      if secret_file "$path"; then
+        secret+=("$program writes $word, which holds or configures secrets")
+      fi
+    done
+  fi
 
   case $program in
     cd | pushd)
@@ -384,61 +373,18 @@ scan_words() {
     git) git_command ;;
     jj) jj_command ;;
     nix) nix_command ;;
-    nh) nh_command ;;
-    nixos-rebuild | nixos-rebuild-ng)
-      note_flakes
-      for word in "${args[@]}"; do
-        case $word in
-          switch | boot | test) asked+=("$program $word, which activates a configuration on a live machine") ;;
-        esac
-      done
-      ;;
-    darwin-rebuild)
-      for word in "${args[@]}"; do
-        case $word in
-          switch | activate | rollback | --rollback) asked+=("$program $word, which activates a configuration on a live machine") ;;
-        esac
-      done
-      ;;
-    home-manager)
-      note_flakes
-      for word in "${args[@]}"; do
-        [[ $word != switch ]] || asked+=("home-manager switch, which activates a home configuration")
-      done
-      ;;
-    switch-to-configuration) asked+=("switch-to-configuration, which activates a system configuration") ;;
-    activate)
-      path=$(resolve "$raw" "$dir") || path=$raw
-      case $path in
-        *-nixos-system-* | *home-manager-generation* | *darwin-system*) asked+=("$raw, which activates a configuration") ;;
-      esac
-      ;;
-    switch.sh)
-      path=$(resolve "$raw" "$dir") || path=$raw
-      if [[ $path == */.agents/lib/switch.sh || $path == *'$'* ]]; then
-        asked+=("$raw, which switches this machine")
-      fi
-      ;;
-    remote.sh)
-      path=$(resolve "$raw" "$dir") || path=$raw
-      if [[ $path == */.agents/lib/remote.sh || $path == *'$'* ]]; then
-        [[ ${args[0]:-} != -C ]] || args=("${args[@]:2}")
-        case ${args[1]:-} in
-          sync | build | switch | run) asked+=("$raw ${args[0]} ${args[1]}, which changes a remote host") ;;
-        esac
-      fi
-      ;;
-    sops) denied+=("sops, which decrypts, edits or re-keys secrets") ;;
-    caddy-ca) denied+=("caddy-ca, which writes secrets") ;;
+    nh | nixos-rebuild | nixos-rebuild-ng | home-manager) note_flakes ;;
+    sops) secret+=("sops, which decrypts, edits or re-keys secrets") ;;
+    caddy-ca) secret+=("caddy-ca, which writes secrets") ;;
     ssh-to-age)
       for word in "${args[@]}"; do
-        [[ $word != -private-key ]] || denied+=("ssh-to-age -private-key, which reads a private key")
+        [[ $word != -private-key ]] || secret+=("ssh-to-age -private-key, which reads a private key")
       done
       ;;
     age | rage)
       for word in "${args[@]}"; do
         if [[ $word == --decrypt || ($word == -[!-]* && $word == *d*) ]]; then
-          denied+=("$program --decrypt, which decrypts secrets")
+          secret+=("$program --decrypt, which decrypts secrets")
           break
         fi
       done
@@ -454,11 +400,7 @@ scan_words() {
             break
             ;;
           -* | +*) ;;
-          # A script runs as a command of its own, so switch.sh and remote.sh still ask
-          *)
-            nested_words "${args[@]:i}"
-            break
-            ;;
+          *) break ;;
         esac
       done
       ;;
@@ -486,13 +428,13 @@ search_command() {
     [[ -d $path ]] || continue
     searched=true
     if reaches_secrets "$path"; then
-      denied+=("$program -r $word, which searches decrypted secrets or the keys that decrypt them")
+      secret+=("$program -r $word, which searches decrypted secrets or the keys that decrypt them")
       return 0
     fi
   done
   # With no folder named, the search starts where the command runs
   if ! $searched && reaches_secrets "$dir"; then
-    denied+=("$program -r in $dir, which searches decrypted secrets or the keys that decrypt them")
+    secret+=("$program -r in $dir, which searches decrypted secrets or the keys that decrypt them")
   fi
   return 0
 }
@@ -576,7 +518,7 @@ git_push() {
         break
         ;;
       --all | --mirror | --branches)
-        denied+=("git push $arg, which pushes every branch, protected ones included")
+        protected+=("git push $arg, which pushes every branch, protected ones included")
         return 0
         ;;
       --dry-run | -n) return 0 ;;
@@ -592,7 +534,7 @@ git_push() {
     [[ -n $gitdir ]] || return 0
     current=$(git -C "$gitdir" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
     if matches_protected exact "$current"; then
-      denied+=("git push from $current with no refspec, which pushes a protected branch")
+      protected+=("git push from $current with no refspec, which pushes a protected branch")
     fi
     return 0
   fi
@@ -612,7 +554,7 @@ git_push() {
     fi
     dst=${dst#refs/heads/}
     if matches_protected glob "$dst"; then
-      denied+=("git push to $dst, a protected branch")
+      protected+=("git push to $dst, a protected branch")
     fi
   done
   return 0
@@ -655,7 +597,7 @@ jj_command() {
   find_protect_root "$jjdir"
   if [[ -n $(protected_branches) ]]; then
     for word in "${flags[@]}"; do
-      [[ $word != --ignore-immutable ]] || denied+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
+      [[ $word != --ignore-immutable ]] || protected+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
     done
   fi
 
@@ -667,12 +609,12 @@ jj_command() {
   case $cmd:$sub in
     bookmark:a | bookmark:advance)
       if ((${#names[@]} == 0)); then
-        denied+=("jj bookmark advance with no names, which can move a protected bookmark")
+        protected+=("jj bookmark advance with no names, which can move a protected bookmark")
       fi
       ;;
     bookmark:m | bookmark:move)
       for k in "${!onames[@]}"; do
-        [[ ${onames[k]} != --from ]] || denied+=("jj bookmark move --from, which can move a protected bookmark")
+        [[ ${onames[k]} != --from ]] || protected+=("jj bookmark move --from, which can move a protected bookmark")
       done
       ;;
   esac
@@ -680,7 +622,7 @@ jj_command() {
     bookmark:a | bookmark:advance | bookmark:m | bookmark:move | bookmark:s | bookmark:set | bookmark:c | bookmark:create | bookmark:d | bookmark:delete | bookmark:f | bookmark:forget | bookmark:r | bookmark:rename)
       for name in "${names[@]}"; do
         if jj_pattern_protected "$name"; then
-          denied+=("jj bookmark $sub $name, which changes a protected bookmark")
+          protected+=("jj bookmark $sub $name, which changes a protected bookmark")
           break
         fi
       done
@@ -742,7 +684,7 @@ jj_push() {
   for word in "${flags[@]}"; do
     case $word in
       --all | --tracked)
-        denied+=("jj git push $word, which can push a protected bookmark")
+        protected+=("jj git push $word, which can push a protected bookmark")
         return 0
         ;;
       --deleted) revisions=true ;;
@@ -755,14 +697,14 @@ jj_push() {
       -b | --bookmark)
         explicit=true
         if jj_pattern_protected "$value"; then
-          denied+=("jj git push --bookmark $value, which pushes a protected bookmark")
+          protected+=("jj git push --bookmark $value, which pushes a protected bookmark")
         fi
         ;;
       -c | --change) explicit=true ;;
       --named)
         explicit=true
         if matches_protected exact "${value%%=*}"; then
-          denied+=("jj git push --named $value, which pushes a protected bookmark")
+          protected+=("jj git push --named $value, which pushes a protected bookmark")
         fi
         ;;
       -r | --revision | --revisions) revisions=true ;;
@@ -775,7 +717,7 @@ jj_push() {
 
   # Without explicit names the push picks bookmarks itself, which is only safe while the protected ones match the remote
   if [[ $remote == true ]]; then
-    denied+=("jj git push without --bookmark on another host, where the protected bookmarks can't be checked")
+    protected+=("jj git push without --bookmark on another host, where the protected bookmarks can't be checked")
     return 0
   fi
   root=$(jj_root "$jjdir") || return 0
@@ -785,7 +727,7 @@ jj_push() {
   fi
   for remote_name in "${remotes[@]}"; do
     if line=$(protected_unsynced "$root" "$remote_name"); then
-      denied+=("jj git push without --bookmark or --change while $line, so the push could move it")
+      protected+=("jj git push without --bookmark or --change while $line, so the push could move it")
     fi
   done
   return 0
@@ -818,9 +760,9 @@ protected_unsynced() {
   return 1
 }
 
-# Check a nix command: what it reads, flake lock changes, and programs it runs
+# Check a nix command: what it reads and programs it runs
 nix_command() {
-  local word attr installable lock_out=false update=false
+  local word attr installable
   local one=" -I --include --inputs-from --reference-lock-file --output-lock-file --update-input --expr --file -f --profile --priority --store --eval-store --log-format --max-jobs -j --cores --builders --system --keep -k --unset -u --out-link -o --apply --template -t --extra-experimental-features --experimental-features --extra-substituters --substituters --extra-trusted-public-keys --trusted-public-keys --extra-platforms "
   local two=" --option --override-input --arg --argstr --arg-from-file "
   local -a pos=() after=()
@@ -839,8 +781,6 @@ nix_command() {
           break
         fi
         ;;
-      --output-lock-file | --output-lock-file=*) lock_out=true ;;
-      --update-input | --update-input=* | --recreate-lock-file | --commit-lock-file) update=true ;;
     esac
     if [[ $two == *" $word "* ]]; then
       i=$((i + 3))
@@ -852,12 +792,6 @@ nix_command() {
     fi
   done
 
-  if [[ ${pos[0]:-} == flake && (${pos[1]:-} == update || ${pos[1]:-} == lock) ]] && ! $lock_out; then
-    asked+=("nix flake ${pos[1]}, which changes the flake's pinned inputs")
-  elif $update && ! $lock_out; then
-    asked+=("nix with an input update, which changes the flake's pinned inputs")
-  fi
-
   case ${pos[0]:-} in
     run | shell | develop)
       for installable in "${pos[@]:1}"; do
@@ -866,8 +800,8 @@ nix_command() {
         attr=${attr%%^*}
         attr=${attr##*.}
         case $attr in
-          sops) denied+=("nix ${pos[0]} $installable, which runs sops") ;;
-          caddy-ca) denied+=("nix ${pos[0]} $installable, which writes secrets") ;;
+          sops) secret+=("nix ${pos[0]} $installable, which runs sops") ;;
+          caddy-ca) secret+=("nix ${pos[0]} $installable, which writes secrets") ;;
         esac
         [[ ${pos[0]} != run ]] || break
       done
@@ -884,38 +818,6 @@ nix_command() {
       fi
       ;;
   esac
-  return 0
-}
-
-# Check an nh command for switches and input updates
-nh_command() {
-  local word update=false
-  local valued=" -H --hostname -c --configuration -o --out-link -s --specialisation --target-host --build-host --update-input -e --elevation-program "
-  local -a pos=()
-  note_flakes
-  i=0
-  while ((i < ${#args[@]})); do
-    word=${args[i]}
-    case $word in
-      -u | --update | --update-input | --update-input=*) update=true ;;
-    esac
-    if [[ $valued == *" $word "* ]]; then
-      i=$((i + 2))
-    else
-      [[ $word == -* ]] || pos+=("$word")
-      i=$((i + 1))
-    fi
-  done
-  case ${pos[0]:-} in
-    os | home | darwin) ;;
-    *) return 0 ;;
-  esac
-  case ${pos[1]:-} in
-    switch | boot | test | rollback) asked+=("nh ${pos[0]} ${pos[1]}, which activates a configuration on a live machine") ;;
-  esac
-  if $update; then
-    asked+=("nh ${pos[0]} with an input update, which changes the flake's pinned inputs")
-  fi
   return 0
 }
 
@@ -945,35 +847,45 @@ ssh_command() {
 # Check a shell command before it runs
 check_bash() {
   local cwd=$1 cmd=$2 root path err
-  local -a snapshot=() blocked=() denied=() asked=() editor=()
+  local -a snapshot=() blocked=() secret=() protected=() editor=()
   local -A seen=()
 
   # Most commands touch no guarded tool or path, so skip the parsing for them
-  grep -qE '(^|[^[:alnum:]_.-])(git|jj|nix|nh|nixos-rebuild|nixos-rebuild-ng|darwin-rebuild|home-manager|switch-to-configuration|activate|sops|caddy-ca|ssh-to-age|age|rage|bash|sh|zsh|dash|ksh|eval|ssh|grep|egrep|rg|ag)([^[:alnum:]_.-]|$)|secrets|sops|ssh_host|flake\.lock|(switch|remote)\.sh' <<<"$cmd" || return 0
+  grep -qE '(^|[^[:alnum:]_.-])(git|jj|nix|nh|nixos-rebuild|nixos-rebuild-ng|home-manager|sops|caddy-ca|ssh-to-age|age|rage|bash|sh|zsh|dash|ksh|eval|ssh|grep|egrep|rg|ag)([^[:alnum:]_.-]|$)|secrets|sops|ssh_host' <<<"$cmd" || return 0
 
   declare -gA vars=([HOME]=$HOME)
   scan_commands "$cwd" false 0 "$cmd"
 
+  if ((${#secret[@]})); then
+    {
+      echo "Only the user reads or changes secrets, so agents never decrypt, print or write them, or read the keys that decrypt them."
+      printf 'Blocked: %s.\n' "${secret[@]}"
+      echo "Tell the user which secret is needed instead."
+    } >&2
+  fi
+  if ((${#protected[@]})); then
+    {
+      echo "Changes reach a protected branch only through a pull request, so agents never push to one, move it or rewrite its commits."
+      printf 'Blocked: %s.\n' "${protected[@]}"
+      echo "Open a pull request instead."
+    } >&2
+  fi
   if ((${#blocked[@]})); then
     {
-      echo "Blocked ${blocked[*]}: this is a jj repo, so use jj instead of mutating git."
+      echo "This is a jj repo, where mutating git commands fight jj's working copy."
+      printf 'Blocked: %s.\n' "${blocked[@]}"
       echo "jj snapshots the working copy itself, so there's nothing to add or stash."
       echo "Use jj commit or jj describe -m to commit, jj new or jj edit to switch changes, jj restore to discard edits and jj workspace add for another checkout."
     } >&2
   fi
-  if ((${#denied[@]})); then
-    {
-      printf 'Blocked: %s.\n' "${denied[@]}"
-      echo "Agents never do this, since it can't be undone. Changes reach a protected branch through a pull request, and only the user reads or edits secrets, so tell the user what's needed instead."
-    } >&2
-  fi
   if ((${#editor[@]})); then
     {
-      printf 'Blocked %s: it would open an editor or diff tool, which hangs the agent'\''s shell.\n' "${editor[@]}"
+      echo "That command would open an editor or diff tool, which hangs the agent's shell."
+      printf 'Blocked: %s.\n' "${editor[@]}"
       echo "Pass -m (or -u to jj squash), name the files for jj split, and leave out -i, --editor and --tool."
     } >&2
   fi
-  if ((${#blocked[@]} + ${#denied[@]} + ${#editor[@]})); then
+  if ((${#secret[@]} + ${#protected[@]} + ${#blocked[@]} + ${#editor[@]})); then
     exit "$block"
   fi
 
@@ -984,47 +896,29 @@ check_bash() {
     seen[$root]=1
     if ! err=$(jj -R "$root" status 2>&1 >/dev/null); then
       {
-        echo "Blocked: jj status failed in $root, so the flake might not see new files."
+        echo "The flake might not see new files, since jj status failed in $root."
         echo "$err"
         echo "Fix the workspace (for example jj workspace update-stale) and run the command again."
       } >&2
       exit "$block"
     fi
   done
-
-  if ((${#asked[@]})); then
-    {
-      printf 'Needs approval: %s.\n' "${asked[@]}"
-      echo "Run this only when the user asked for it, since it changes a live machine or the flake's inputs."
-    } >&2
-    exit "$ask"
-  fi
   return 0
 }
 
-# Check a file edit before it runs: secrets are never written and changes to flake inputs need approval
+# Check a file edit before it runs, so secrets are never written
 check_write() {
   local file=$2 path
   [[ $file == /* ]] || file=$1/$file
   path=$(realpath -m -- "$file") || return 0
   if secret_file "$path"; then
-    echo "Blocked: $file holds or configures secrets, which only the user edits. Tell the user which keys and values are needed instead." >&2
+    {
+      echo "Only the user edits secrets, so agents never write files that hold or configure them."
+      echo "Blocked: $file."
+      echo "Tell the user which keys and values are needed instead."
+    } >&2
     exit "$block"
   fi
-  [[ -e $path ]] || return 0
-  case ${path##*/} in
-    flake.lock)
-      echo "Needs approval: $file pins the flake's inputs, so change it only when the user asked for an update." >&2
-      exit "$ask"
-      ;;
-    flake.nix)
-      # Without the edit's text there's no telling whether it touches the inputs
-      if (($# < 4)) || [[ $(input_lines "$3") != "$(input_lines "$4")" ]]; then
-        echo "Needs approval: this edit changes the inputs in $file, so make it only when the user asked for it." >&2
-        exit "$ask"
-      fi
-      ;;
-  esac
   return 0
 }
 
@@ -1034,7 +928,10 @@ check_read() {
   declare -gA vars=([HOME]=$HOME)
   path=$(resolve "$path" "$1") || path=$2
   if secret_location "$path" || secret_location "$2" || reaches_secrets "$path"; then
-    echo "Blocked: $2 holds or reaches decrypted secrets or the keys that decrypt them, which agents never read." >&2
+    {
+      echo "Only the user reads secrets, so agents never read decrypted secrets or the keys that decrypt them."
+      echo "Blocked: $2, which holds or reaches them."
+    } >&2
     exit "$block"
   fi
   return 0
@@ -1262,23 +1159,18 @@ check_stop() {
   return "$result"
 }
 
-# Run a PreToolUse check for Claude Code, which shows an ask as a permission prompt
-claude_pre() {
+# Run a PreToolUse check, keeping its stdout from the harness, which reads stdout as JSON
+pre() {
   local reason rc=0
   reason=$("$@" 2>&1 >/dev/null) || rc=$?
-  case $rc in
-    0) ;;
-    "$ask") jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $reason}}' ;;
-    *)
-      [[ -z $reason ]] || printf '%s\n' "$reason" >&2
-      exit "$rc"
-      ;;
-  esac
+  ((rc)) || return 0
+  [[ -z $reason ]] || printf '%s\n' "$reason" >&2
+  exit "$rc"
 }
 
 # Claude Code: read the hook JSON and pass the exit code through
 claude() {
-  local input event tool cwd session value file old new rc=0
+  local input event tool cwd session value rc=0
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
   tool=$(jq -r '.tool_name // ""' <<<"$input")
@@ -1289,38 +1181,18 @@ claude() {
     PreToolUse:Bash | PreToolUse:Monitor)
       value=$(jq -r '.tool_input.command // ""' <<<"$input")
       [[ -n $value ]] || return 0
-      claude_pre check_bash "$cwd" "$value"
+      pre check_bash "$cwd" "$value"
       ;;
     PreToolUse:Edit | PreToolUse:MultiEdit | PreToolUse:Write | PreToolUse:NotebookEdit)
       value=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$input")
       [[ -n $value ]] || return 0
-      if [[ ${value##*/} == flake.nix && $tool != NotebookEdit ]]; then
-        case $tool in
-          Edit)
-            old=$(jq -r '.tool_input.old_string // ""' <<<"$input")
-            new=$(jq -r '.tool_input.new_string // ""' <<<"$input")
-            ;;
-          MultiEdit)
-            old=$(jq -r '[.tool_input.edits[]?.old_string // ""] | join("\n")' <<<"$input")
-            new=$(jq -r '[.tool_input.edits[]?.new_string // ""] | join("\n")' <<<"$input")
-            ;;
-          Write)
-            file=$value
-            [[ $file == /* ]] || file=$cwd/$file
-            old=$(cat -- "$file" 2>/dev/null) || old=""
-            new=$(jq -r '.tool_input.content // ""' <<<"$input")
-            ;;
-        esac
-        claude_pre check_write "$cwd" "$value" "$old" "$new"
-      else
-        claude_pre check_write "$cwd" "$value"
-      fi
+      pre check_write "$cwd" "$value"
       watch_edit "$session" "$cwd" "$value"
       ;;
     PreToolUse:Read | PreToolUse:Grep)
       value=$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")
       [[ -n $value ]] || value=$cwd
-      claude_pre check_read "$cwd" "$value"
+      pre check_read "$cwd" "$value"
       ;;
     PostToolUse:Edit | PostToolUse:MultiEdit | PostToolUse:Write)
       value=$(jq -r '.tool_input.file_path // ""' <<<"$input")
@@ -1355,38 +1227,9 @@ patch_files() {
   done <<<"$1"
 }
 
-# Print the lines a patch removes (-) or adds (+), without their markers
-patch_side() {
-  local line
-  while IFS= read -r line; do
-    case $line in
-      '--- '* | '+++ '*) ;;
-      "$2"*) echo "${line:1}" ;;
-    esac
-  done <<<"$1"
-}
-
-# Run a PreToolUse check for Codex, which can't ask from a hook, so an ask is refused with what to tell the user
-codex_pre() {
-  local reason rc=0
-  reason=$("$@" 2>&1 >/dev/null) || rc=$?
-  case $rc in
-    0) ;;
-    "$ask")
-      reason+=$'\n'"Codex hooks can't ask for approval, so tell the user what you need and let them do it."
-      jq -n --arg reason "$reason" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
-      exit 0
-      ;;
-    *)
-      [[ -z $reason ]] || printf '%s\n' "$reason" >&2
-      exit "$rc"
-      ;;
-  esac
-}
-
 # Codex: read the hook JSON, which follows Claude Code's, where shell commands and apply_patch bodies arrive as tool_input.command
 codex() {
-  local input event tool cwd session value file old new rc=0
+  local input event tool cwd session value file rc=0
   local -a files=()
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
@@ -1399,13 +1242,11 @@ codex() {
   case $event:$tool in
     PreToolUse:Bash)
       [[ -n $value ]] || return 0
-      codex_pre check_bash "$cwd" "$value"
+      pre check_bash "$cwd" "$value"
       ;;
     PreToolUse:apply_patch)
-      old=$(patch_side "$value" -)
-      new=$(patch_side "$value" +)
       for file in "${files[@]}"; do
-        codex_pre check_write "$cwd" "$file" "$old" "$new"
+        pre check_write "$cwd" "$file"
       done
       for file in "${files[@]}"; do
         watch_edit "$session" "$cwd" "$file"
@@ -1431,7 +1272,7 @@ codex() {
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | write:5 | read:3 | watch:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
+  bash:3 | edit:3 | write:3 | read:3 | watch:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1442,7 +1283,7 @@ set +e
   case $1 in
     bash) check_bash "$2" "$3" ;;
     edit) check_edit "$2" "$3" ;;
-    write) check_write "$2" "$3" "${@:4}" ;;
+    write) check_write "$2" "$3" ;;
     read) check_read "$2" "$3" ;;
     watch) watch_edit "$2" "$3" "$4" ;;
     stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
@@ -1454,7 +1295,6 @@ status=$?
 case $status in
   0) exit 0 ;;
   "$block") exit 2 ;;
-  "$ask") exit 3 ;;
   "$warn") exit 1 ;;
   *)
     echo "agents-hook: internal error (exit $status), check skipped" >&2
