@@ -23,7 +23,8 @@ These steps are written so that a cheaper model can follow them mechanically. Fo
 2. Find the project's decisions note, a note titled `Orchestration decisions`. If there isn't one, make it with `create_note` in that project. Ashe's decisions from this run go there (see Ashe's decisions below).
 3. Read the current state, as in Status reports below, plus the commit at the tip of the target branch. This is the starting state your briefs give.
 4. Write down your own thread id, the `currentThreadId` that `t3_thread_list` returns: every brief needs it.
-5. Tell Ashe in a few lines which tickets you'll run, in what order, and anything you found already done. Then start the first ticket.
+5. Label your own thread so Ashe can find it among the children: rename it to `Orchestrator: <project or section>` with `t3_thread_update` (`action: "rename"`) and pin it with `t3_thread_organize` (`action: "pin"`), both without a `threadId`. If your harness can't rename or pin threads, say so in your first message to Ashe.
+6. Tell Ashe in a few lines which tickets you'll run, in what order, and anything you found already done. Then start the first ticket.
 
 ## Run tickets
 
