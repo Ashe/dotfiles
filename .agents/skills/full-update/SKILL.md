@@ -18,7 +18,7 @@ Ask in one go, with your harness's question tool and buttons where it has them. 
 - **Machines:** this machine, and each remote host that answered.
 - **Mode:** step by step (confirm between steps) or autonomous (stop only on a failure, to ask for a password, or when an unsettled risk for a remote host needs a decision after its build).
 - **Summary** at the end: yes (default) or no.
-- **Dropped changes:** when this machine is a target, list the main checkout's unpushed changes that the switch would leave out. For an update that's `jj log -r '::default@ ~ ::main@origin ~ empty()'`, since it switches from a fresh workspace on origin's `main`, and for inputs none it's the list from the switch skill's step 1 against `$REPO`, which you pick now as that skill says. If there are any, ask whether to switch anyway, which drops them from this machine until a later switch includes them, or leave this machine out.
+- **Dropped changes:** when this machine is a target, list the main checkout's unpushed changes that the switch would leave out. For an update that's `jj log -r '::default@ ~ ::main@origin ~ empty()'`, since it switches from a fresh workspace on origin's `main`, and for inputs none it's the list from the switch skill's step 1 against `$REPO`, which you pick now as that skill says. If there are any, ask whether to switch anyway, which drops them from this machine until a later switch includes them, or leave this machine out. Also ask the switch skill's dev question now, as its dev section says, so it isn't asked mid-run.
 
 ## 2. Run
 
