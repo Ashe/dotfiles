@@ -45,7 +45,7 @@ How changes to these dotfiles are made, tested and merged, for Ashe and the agen
 | `secrets/` | Only Ashe edits these files, so ask her to add a key. Guard every use with `config.secrets.available ? <key>`, as [`docs/secrets.md`](docs/secrets.md) says. |
 | A new module | It does nothing until it's registered: `<name> = import ./<name>;` in `nixos/modules/default.nix`, or `(import ./<name>)` in `home/modules/default.nix`. |
 | `nixos/configurations/` or `home/configurations/` | `lab` is a remote server, and nothing reaches it unless Ashe asks. `artemis` is aarch64-darwin, so it's evaluated but not built. |
-| `packages/` or any override | Ask Ashe before adding or extending a patch or override. Add a waiting marker when it has a checkable end. |
+| `packages/`, or a patch or override on any package, wrappers included | Ask Ashe before adding or extending a patch or override. Running a skill such as fix or update isn't permission to patch. Add a waiting marker when it has a checkable end. |
 | `home/modules/agents/` | Ashe's personal skills and hooks, used in every repo. New edits should describe outcomes and reasons and name no tool or service a repo may lack, such as Mira, Forgejo or jj. |
 | `.agents/skills/` | Repo skills. Switch, update and full-update only run when Ashe asks. |
 | `.agents/lib/` | The rules for editing the scripts are comments in [`common.sh`](.agents/lib/common.sh). |
