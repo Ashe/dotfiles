@@ -20,9 +20,13 @@ Follow these steps literally and in order: they're written so a cheaper model ca
 
 ## What you need from your harness
 
-Before you start, work out how your harness does each of these. For T3 Code, read the last section first.
+Before you start, work out from your harness's own tools and instructions how it does each of these.
 
-1. **Start an isolated child per ticket**, on a model you choose, with the brief as all it knows. Use delegated subagents that belong to your session, not new top-level sessions.
+1. **Start an isolated child per ticket**, on a model you choose, with the brief as all it knows, never as a fork or copy of your own session. Use your harness's own subagents when they can do all of this, and separate sessions when they can't:
+   - run without holding up your turn
+   - take a message later with their history intact, such as when a review raises something
+   - start their own reviewers
+   - reach the user, who either opens the child or answers through you, though a child that needs a secret has to show the prompt itself
 2. **Wake you when a child finishes**, and at a set time as the backstop for one that never does.
 3. **Make your own session easy to find**, with a name and a pin.
 4. **Read a child's real state**: its session, its pull request and its ticket, not only its report.
@@ -174,7 +178,7 @@ Every turn re-reads your whole session, so a long one spends usage on its own hi
 - The board, the decisions note and the children's sessions are the record, not your memory, so put anything a successor needs there.
 - Keep turns short. Read only what a step needs, and don't paste back big outputs.
 - Hand over once your context is large (the harness has summarised it, or after about five children). First make sure your wake-ups are scheduled, then append a handover entry to the decisions note: the open children with their ids and tickets, the timer's name if any, and the next ticket. Then restart your own session with a fresh context and the message `Resume as orchestrator for <project>: follow the orchestrate skill and read the latest handover entry in the note <decisions note id>.` and end your turn.
-- Children wake the session that started them, so stay in that session. If your harness can't give it a fresh context, hand over to a new session only while no child is open, and move your scheduled wake-ups to it.
+- Children wake the session that started them, so stay in that session. If your harness can't give it a fresh context, or that would cut you off from your children, hand over to a new session only while no child is open, and move your scheduled wake-ups to it.
 
 ## On a child's report
 
@@ -185,13 +189,13 @@ Every turn re-reads your whole session, so a long one spends usage on its own hi
    - It waits for Ashe to merge it: point her at it. Never merge it yourself.
 3. Once its work has landed, remove the child's workspace if it's still there, from outside it and the way the repo's guide says. If that refuses, don't force it: send the child back to sort it out.
 4. Update the board:
-   - Every outcome in the report line delivered and no blocker: complete the ticket.
+   - Every outcome in the report line delivered and no blocker: complete the ticket. If your harness keeps finished children open, close this one, naming it explicitly so you never close your own session.
    - Anything still missing, including a follow-up the child named: leave the ticket open and comment what's missing, with links to the pull request and the child. For a blocker, also point Ashe at the child.
    - A deploy report: comment it on the ticket it names, if any.
 5. Tell Ashe in a few lines (see Talking to Ashe).
 6. Start the next ticket if none is running, schedule the fallback if any child is open, and end your turn.
 
-A child that asks something mid-run wakes you too in some harnesses. Answer only by quoting a decision Ashe has already made. Otherwise point her at the child.
+A child that asks something mid-run wakes you too in some harnesses. Answer only by quoting a decision Ashe has already made. Otherwise point her at the child, or pass its question on when the child can't be opened.
 
 ## Live machines
 
@@ -222,12 +226,3 @@ The run is done when every ticket you were given is complete or skipped and ever
 1. Re-read the board, pull requests, children and workspaces.
 2. If no child is open, delete any fallback you scheduled. While a blocked child is still open, keep the fallback going, as in Wake-ups.
 3. Tell Ashe what merged, what's still open and why, and link the children that still need her.
-
-## In T3 Code
-
-- **Start a child** with `delegate_task`, never `t3_thread_launch`: the brief as `task`, a `title`, and `target` with the `providerInstanceId` and `model` that `orchestrator_capabilities` lists, plus `projectId` when the repo isn't your thread's project. Leave `isolation` at `shared`, so the child makes its own workspace, unless the repo's guide allows T3 worktrees. Keep the `childThreadId` and `link` it returns.
-- **Wake-ups:** a delegated child wakes you when it finishes, and again each time it finishes after Ashe or you (`t3_thread_send`) reply in its thread. The fallback is `schedule_task` with `bindToCurrentThread: true` and `schedule` `{type: "once", runAt: <ISO 8601>}`, or `{type: "interval", everyMs: 1800000}` in an unattended run. Find and remove them with `list_scheduled_tasks` and `delete_scheduled_task`.
-- **Pull requests:** delegated children can't watch them, so expect hand-backs with the review pending. Watch each one from your own thread with `watch_pull_request`, which wakes you on a review or merge, and `unwatch_pull_request` once it's done.
-- **Your own thread:** rename it with `t3_thread_update` and pin it with `t3_thread_organize`, both without a `threadId`. Settle a finished child with `t3_thread_organize` and always its `childThreadId`, since leaving that out settles your own thread. If you find your own thread settled at the start of a turn, unsettle it.
-- **Real state:** `t3_thread_read` with the `childThreadId`, `t3_thread_list` with `includeSubagents: true`, and `pull_request_read`. Never use `task_status` or `t3_thread_wait` to see if a child is done, whatever a tool's description suggests.
-- **Fresh context:** `t3_thread_send` to your own thread id, the `currentThreadId` in `t3_thread_list`, with `freshContext: true` and mode `queue`.

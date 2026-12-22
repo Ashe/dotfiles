@@ -13,7 +13,7 @@ The outcome: your edits and changes never mix with another session's. Ashe often
 - Use whatever the repo's guide says. Otherwise use what the sessions already in the repo use. When neither is clear and other sessions may be active, ask Ashe.
 - A quiet history or no other running threads only shows that nobody was there a moment ago, so never skip this because you seem to be alone. The one exception is when Ashe asks you to work in the main checkout itself.
 - Base it on what the work builds on, never on the main checkout's uncommitted state, which Ashe may still be editing. Work under your first change belongs to someone else, so never rewrite it: build your own changes on top.
-- If you start other agents in workspaces of their own, tell each one who created its workspace (in T3 Code, your thread id). Agents running in a workspace never create more: they ask their creator.
+- If you start other agents in workspaces of their own, tell each one who created its workspace, such as your session's id. Agents running in a workspace never create more: they ask their creator.
 
 ## Work in it
 
@@ -25,7 +25,7 @@ The outcome: your edits and changes never mix with another session's. Ashe often
 - Remove your workspace once its pull request merges, as the pull-request skill's last step, after checking its work has landed, using the repo's helper when its guide names one.
 - Without a pull request, such as work handed back for Ashe to bring in, remove it once its work is described, just before your final message, unless Ashe still has to act in it, such as adding a secret.
 - Delete or forget every local branch or bookmark you made, so only the repo's long-lived ones stay. The forge deletes the branch it merged.
-- Never remove the workspace you're running in: your session dies with the folder and Ashe can't message you again. Ask your creator to remove it (in T3 Code, `t3_thread_send` to its thread) and end your turn with no further tool calls. If your creator is gone, any agent in the main checkout can remove it.
+- Never remove the workspace you're running in: your session dies with the folder and Ashe can't message you again. Ask your creator to remove it, by messaging its session, and end your turn with no further tool calls. If your creator is gone, any agent in the main checkout can remove it.
 
 ## In jj repos
 

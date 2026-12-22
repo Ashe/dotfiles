@@ -19,8 +19,8 @@ The repo's guide names its forge, its target branch, how a pull request is opene
 
 ## Watch it
 
-- In T3 Code, link the pull request (`link_pull_request`) and watch it (`watch_pull_request`), then end your turn: you're woken when a review or a merge arrives. Never poll with sleeps or loops.
-- Elsewhere, check its reviews and state with the forge's CLI or API when Ashe or your harness brings you back.
+- If your harness can watch a pull request, have it do that and end your turn: you're woken when a review or a merge arrives. Never poll with sleeps or loops.
+- Otherwise, check its reviews and state with the forge's CLI or API when Ashe or your harness brings you back.
 
 ## Iterate until it merges
 
@@ -32,6 +32,6 @@ The repo's guide names its forge, its target branch, how a pull request is opene
 
 ## Once it merges
 
-- Stop watching it (`unwatch_pull_request` in T3 Code).
+- Stop watching it, if your harness was.
 - Clean up your workspace and branches as the workspace skill says.
 - Report the pull request's URL, its final review state and that it merged.

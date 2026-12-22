@@ -9,7 +9,7 @@ Some commands need a secret only Ashe has, such as a sudo password, a token or a
 
 ## Ask
 
-- Ask through your harness's secret prompt, never in chat. In T3 Code that's `request_secret`, with `delivery: "file"` when a shell command needs it. It saves the secret to a file and never deletes it.
+- Ask through your harness's secret prompt, never in chat. When a shell command needs the secret, have the prompt save it to a file if it can, and expect to delete that file yourself.
 - Check first whether you need it at all: `sudo -n <cmd>` says whether sudo needs a password.
 
 ## Use
