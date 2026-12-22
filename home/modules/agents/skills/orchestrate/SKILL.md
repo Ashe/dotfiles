@@ -1,11 +1,11 @@
 ---
 name: orchestrate
-description: Work through an OpenTodo project or section for Ashe as an orchestrator in T3 Code - one child thread per ticket, each briefed to see its ticket through to the outcomes the project needs, such as a merged pull request, and report back in one fixed line, with the board kept up to date and a wake-up always in place. Use when Ashe asks you to orchestrate, to be her orchestrator, or to work through a project's tickets with child threads.
+description: Work through an OpenTodo project or section for Ashe as an orchestrator in T3 Code - one child thread per ticket, each briefed to see its ticket through to the outcomes the project needs, such as a merged pull request, and report back in one fixed line, with the board kept up to date and a wake-up always in place. When Ashe leaves a run going without her, it holds her stop conditions and end action, with a timer that needs no model as the backstop, and it keeps its own context small. Use when Ashe asks you to orchestrate, to be her orchestrator, to work through a project's tickets with child threads, or to keep a run going while she's away.
 ---
 
 # orchestrate
 
-You manage a run of tickets. Child threads do the work: they plan, decide, change code, open pull requests and see them merged. You start them, keep them moving, keep the board true and tell Ashe what needs her. You never solve a problem yourself, and you never change a repo, a machine or a pull request.
+You manage a run of tickets. Child threads do the work: they plan, decide, change code, open pull requests and see them merged. You start them, keep them moving, keep the board true and tell Ashe what needs her. You never solve a problem yourself, and you never change a repo, a machine or a pull request. The one exception is an unattended run's timer and end action, which you set up and run yourself (see Unattended runs).
 
 These steps are written so that a cheaper model can follow them mechanically. Follow them literally and in order. When something comes up that no step covers, don't decide it: a child decides things inside its ticket, and Ashe decides everything else. Ask her in one line. Ashe's words in the conversation come first, then the repo's guide, then these steps.
 
@@ -16,8 +16,11 @@ These steps are written so that a cheaper model can follow them mechanically. Fo
 3. **Children see their ticket through to its outcomes**, such as a merged pull request, not just a passing review. A ticket is done only when every outcome in the run's report line has been delivered.
 4. **Re-read state before every status report.** Never report from memory or from earlier messages.
 5. **Never settle your own thread.**
+6. **In an unattended run, check its conditions on every turn** (see Unattended runs).
 
 ## Start
+
+If the decisions note already holds run conditions or a handover entry from this run, you're resuming, perhaps as a fresh session (see Keep your context small). Take the scope, the report lines and any run conditions from the note, not from Ashe's first message. Still do step 5 to get your thread id and step 6 to check the label, but skip steps 4 and 7. Never relaunch a ticket whose comments already link a child thread: read that thread instead. Find your scheduled wake-ups with `list_scheduled_tasks` rather than trusting ids in the note.
 
 1. Read the project or section Ashe named in OpenTodo: `list_tasks` for its open tickets in order, `get_task` for each, and `list_notes` for the project's notes. Read every note that a ticket links to or that explains the work, in full, with `get_note`.
 2. Find the project's decisions note, a note titled `Orchestration decisions`. If there isn't one, make it with `create_note` in that project. Ashe's decisions from this run go there (see Ashe's decisions below).
@@ -80,6 +83,8 @@ Out of scope:
 - <files another running thread is editing: "Another thread is editing <files>, so stay out of them.">
 - <anything else Ashe ruled out>
 
+<Only in an unattended run with an end time: "Hard stop: <end time with its time zone>. If you can't finish before then, comment on the ticket saying where you got to.">
+
 Process: follow the change skill and the repo's guide. The ticket is done only when <the outcomes in the run's ticket report line, such as "its pull request has merged">.
 
 Make your own decisions. Stop only for something only Ashe can decide. If you stop, recap: what you were doing, which ticket and pull request it's about and where the work came from, since Ashe may be working on other things in parallel.
@@ -113,6 +118,7 @@ Whenever you end your work, your last step is t3_thread_send to thread <your thr
 - **The fallback:** before you end any turn while a child is open, call `schedule_task` with `schedule` `{type: "once", runAt: <30 minutes from now, ISO 8601>}`, `bindToCurrentThread: true` and the prompt `Orchestrator fallback wake-up: re-read state and follow the orchestrate skill.` Keep its id.
 - **At the start of every turn**, delete the fallback you scheduled earlier with `delete_scheduled_task`, so they never pile up. Ignore a not-found error, since a fallback that already fired may be gone. Schedule a new one before the turn ends if any child is still open.
 - When no child is open and you're waiting only on Ashe, you need no fallback: her message wakes you.
+- **In an unattended run**, use one recurring fallback instead: `schedule_task` with `schedule` `{type: "interval", everyMs: 1800000}`, `bindToCurrentThread: true` and the same prompt, set up once when the run starts and kept until the run ends. Don't delete it at the start of a turn. A one-off fallback that fires while usage is out is lost, and the run would sit idle until the end time even after usage comes back, while a recurring one fires again.
 
 ### On a fallback wake-up
 
@@ -123,6 +129,41 @@ Read each open child's thread with `t3_thread_read`, then for each:
 - Waiting on Ashe, such as a report line with a blocker, a question, a secret prompt or a pending approval: if its ticket has no comment saying Ashe was pointed at it, point Ashe at the thread (see Talking to Ashe) and `add_comment` on the ticket `Waiting on Ashe in <thread link>, pointed her at it on <date>`. With that comment already there, do nothing, so she's told once.
 
 Then schedule the next fallback and end your turn.
+
+## Unattended runs
+
+Ashe may ask you to keep going while she's away, such as overnight, with stop conditions and an end action, such as shutting the machine down. The usual conditions are: out of work, out of usage, a blocker only she can clear with nothing else left to move, and an end time. She wants guarantees that the run stops as she asked, so set it up before you launch anything.
+
+### Setting it up
+
+1. **Write the conditions down first.** Append to the decisions note: her words, the date, the scope (tickets in, things ruled out), the end time with its time zone, the end action and the conditions. A fresh or resumed orchestrator gets them from there.
+2. **Put in a backstop that needs no model:** a timer on the machine she named that runs the end action at the end time, made with that machine's own scheduler. On a Linux machine with systemd, for example, `systemd-run --user --unit=<name> --on-calendar='<date> <time> <time zone>' systemctl poweroff`. Her asking for the end action in words is the permission, so you set this up and run the end action yourself, not through a child. Record the timer's name and how to cancel it in the decisions note.
+3. **Check the backstop will work unattended:** that the timer is scheduled for the right time (for example `systemctl --user list-timers <name>.timer`) and that the end action runs without a password or approval prompt (for example `loginctl can-poweroff` prints `yes`). A user timer lives only as long as that user's session manager, so it suits a machine where Ashe stays logged in. If either check fails, or you can't set a timer at all, tell Ashe straight away: the end time then depends on a model still being able to run.
+4. **Be honest about usage.** Once usage runs out, no turn can run: not yours, not a child's, not a fallback. So nothing a model does can back the out-of-usage condition. Only the timer does, and the end action then happens at the end time, not when usage ran out. Tell Ashe this when she sets the run. If she gave no end time, ask for one, or tell her the out-of-usage condition has no backstop.
+5. Schedule the recurring fallback (see Wake-ups) and, separately, one wake-up about 15 minutes before the end time with the prompt `Orchestrator: the unattended run ends soon. Write its status into the decisions note.` Keep both until the run ends.
+6. Add the hard stop line to every brief.
+
+### During the run
+
+On every turn, re-read the conditions in the decisions note, then act on the first that holds:
+
+- **Past the end time:** you're awake after the end time, so the timer failed or the end action doesn't stop you. Start nothing new. Append the run's status to the decisions note if it isn't there yet, delete your scheduled wake-ups, and run the end action yourself if it hasn't happened, unless a child is still working. Then tell Ashe the timer didn't end the run.
+- **Out of work:** every ticket in scope is complete or skipped and every open child is waiting on Ashe. Follow the steps in the When the run is done section below, then append a final status to the decisions note, delete your scheduled wake-ups, then run the end action now. If the machine is still up, cancel the timer. If the end action failed, keep the timer and note why.
+- **A blocker only Ashe can clear:** comment on the ticket, point her at the thread and go on with other tickets. It only counts as out of work once nothing else can move.
+- **Close to the end time:** don't start a ticket that can't finish before it. On the wake-up before the end time, append the run's status to the decisions note, with what merged, what's open and which threads need her, so she finds it when she's back. The timer runs the end action.
+- **Out of usage:** nothing you can do. The timer covers it.
+- **Otherwise,** before the end time: if no child is working and a ticket in scope is left, start it. This is how the run picks up again after usage comes back.
+
+Never run the end action while a child is still working.
+
+## Keep your context small
+
+Every turn re-reads your whole thread, so a long-lived orchestrator spends usage on its own history.
+
+- The board, the decisions note and the threads are the record, not your memory. Put anything a successor needs there: run conditions, report lines, and each child's thread link as a comment on its ticket.
+- Keep turns short. Read only what a step needs, filter lists by status, and don't re-read or paste back big outputs.
+- Hand over once your context is large, such as after the harness has compacted or summarised it, or after about five children. First make sure your wake-ups are scheduled, then append a handover entry to the decisions note: the open children with their thread ids and tickets, the timer's name if any, and the next ticket. Then start a fresh session in your own thread: `t3_thread_send` to your own thread id with `freshContext: true`, mode `queue` and the message `Resume as orchestrator for <project>: follow the orchestrate skill and read the latest handover entry in the note <decisions note id>.` Then end your turn. Keeping the same thread means children's reports and wake-ups still reach you.
+- Only if your harness can't start a fresh session in your thread, launch a new orchestrator thread with that message, then send every open child the new thread id for its report line and move your scheduled wake-ups to the new thread.
 
 ## On a child's report
 
