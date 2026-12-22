@@ -97,6 +97,37 @@ let
     '';
   };
 
+  # Ladybird pins the Noto Emoji font it embeds, so read the revision and hashes from its CMake script
+  notoEmojiScript = builtins.readFile "${src}/Meta/CMake/noto_emoji.cmake";
+  notoEmojiRev =
+    let
+      matches = lib.filter (match: match != null) (
+        map (builtins.match " *set\\(noto_emoji_revision \"([0-9a-f]+)\"\\)") (
+          lib.splitString "\n" notoEmojiScript
+        )
+      );
+    in
+    if lib.length matches == 1 then
+      lib.head (lib.head matches)
+    else
+      throw "ladybird: expected one noto_emoji_revision in noto_emoji.cmake";
+  notoEmojiFile =
+    file:
+    let
+      matches = lib.filter (match: match != null) (
+        map (builtins.match ".*/${file}\" \"[^\"]*\" SHA256 \"([0-9a-f]+)\"\\).*") (
+          lib.splitString "\n" notoEmojiScript
+        )
+      );
+    in
+    if lib.length matches == 1 then
+      fetchurl {
+        url = "https://raw.githubusercontent.com/googlefonts/noto-emoji/${notoEmojiRev}/fonts/${file}";
+        sha256 = lib.head (lib.head matches);
+      }
+    else
+      throw "ladybird: expected one SHA256 for ${file} in noto_emoji.cmake";
+
   date = src.lastModifiedDate;
 in
 stdenv.mkDerivation (finalAttrs: {
@@ -138,10 +169,15 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   preConfigure = ''
-    # HSTS preload data is the only downloaded cache the build can't skip
+    # HSTS preload data is a downloaded cache the build can't skip
     mkdir -p build/Caches/HSTSPreload
     cmakeFlagsArray+=("-DLADYBIRD_CACHE_DIR=$PWD/build/Caches")
     cp ${chromium-hsts-preload-list}/share/chromium-hsts-preload-list/transport_security_state_static.json build/Caches/HSTSPreload
+
+    # The embedded emoji font is downloaded too unless it's already in the cache
+    mkdir -p build/Caches/NotoEmoji/${notoEmojiRev}
+    cp ${notoEmojiFile "Noto-COLRv1.ttf"} build/Caches/NotoEmoji/${notoEmojiRev}/Noto-COLRv1.ttf
+    cp ${notoEmojiFile "LICENSE"} build/Caches/NotoEmoji/${notoEmojiRev}/LICENSE
 
     # The PDF viewer needs the same patch to PDF.js as the vcpkg build applies
     cp -r ${pdfjs}/share/pdf.js pdfjs
