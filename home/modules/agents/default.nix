@@ -239,6 +239,14 @@ in
         programs.claude-code = {
           inherit (cfg) skills;
           plugins.agents = claudePlugin;
+          # Merged into settings.json at activation, since Claude Code writes its own settings there too
+          mutableSettings = true;
+          # No attribution in commits or pull requests. The object form, since older versions reject false
+          settings.attribution = {
+            commit = "";
+            pr = "";
+            sessionUrl = false;
+          };
         };
       })
 
