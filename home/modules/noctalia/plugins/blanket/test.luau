@@ -75,7 +75,7 @@ presets=['e52f7134-cff9-463b-9f7d-3740d2cc1d57', 'b2', 'c3']
 visible-name='Rain only'
 
 [b2]
-visible-name="Ashe's storm"
+visible-name="Winter's storm"
 
 [c3]
 visible-name='Say \'hi\''
@@ -87,7 +87,7 @@ visible-name='Gone'
 presets, active = parse.presets(several)
 check("several count", #presets, 3)
 check("renamed default", presets[1].name, "Rain only")
-check("double-quoted name", presets[2].name, "Ashe's storm")
+check("double-quoted name", presets[2].name, "Winter's storm")
 check("escaped name", presets[3].name, "Say 'hi'")
 check("active index", active, 2)
 
@@ -106,7 +106,7 @@ check("state presets", #state.presets, 3)
 
 state = parse.state(nil, parse.presets(several))
 check("state not running", state.running, false)
-check("state saved name", state.preset, "Ashe's storm")
+check("state saved name", state.preset, "Winter's storm")
 
 local method, count = parse.presetSteps(2, 3)
 check("next method", method, "Next")

@@ -5,13 +5,13 @@ How hosts get secrets and how agents work with them without ever seeing one.
 ## Where they live
 
 - Each host with secrets has one sops file, `secrets/<host>/secrets.yaml`, with one value per top-level key. Keys are lowercase kebab-case, and an assertion fails eval if a top-level line isn't one.
-- `.sops.yaml` lists who can decrypt each file: the host's own key (`ssh-to-age < secrets/<host>/key.pub`) and the admin age key on tomoe.
+- `.sops.yaml` lists who can decrypt each file: the host's own key (`ssh-to-age < secrets/<host>/key.pub`) and the admin age key, whose holder edits the secrets.
 - A host points at its folder with `secrets.directory = "${inputs.self}/secrets/<host>";` in its configuration.
 - On the host, a key decrypts to `/run/secrets/<key>` and a template renders to `/run/secrets/rendered/<name>`.
 
 ## Only the user
 
-Agents never run `sops`, decrypt, print, re-key or edit a secrets file, and never run `nix run .#caddy-ca`, which writes secrets. When a change needs a secret, tell the user the exact key names and what each value looks like, and they run `sops` on tomoe from the root of your workspace, or of `~/.dotfiles` when the user asked you to work there, since sops finds `.sops.yaml` and matches its rules from the current folder. Give them the whole command, such as `cd ~/.dotfiles-<topic> && sops secrets/<host>/secrets.yaml`. The same goes for a new host's `key.pub`, its `.sops.yaml` rule and its first `secrets.yaml`, and for a re-key when a file's recipients change. Run `jj st` in your workspace after the user adds files so the flake can see them, and keep them in your change.
+Agents never run `sops`, decrypt, print, re-key or edit a secrets file, and never run `nix run .#caddy-ca`, which writes secrets. When a change needs a secret, tell the user the exact key names and what each value looks like, and they run `sops` on the machine with the admin age key from the root of your workspace, or of `~/.dotfiles` when the user asked you to work there, since sops finds `.sops.yaml` and matches its rules from the current folder. Give them the whole command, such as `cd ~/.dotfiles-<topic> && sops secrets/<host>/secrets.yaml`. The same goes for a new host's `key.pub`, its `.sops.yaml` rule and its first `secrets.yaml`, and for a re-key when a file's recipients change. Run `jj st` in your workspace after the user adds files so the flake can see them, and keep them in your change.
 
 ## Using a secret in a NixOS module
 

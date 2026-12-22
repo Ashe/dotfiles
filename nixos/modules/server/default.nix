@@ -14,7 +14,7 @@
     publicDomain = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Public-facing domain for externally exposed services e.g. aas.sh";
+      description = "Public-facing domain for externally exposed services e.g. example.com";
     };
     defaultPorts = lib.mkOption {
       type = with lib.types; lazyAttrsOf anything;

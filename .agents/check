@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the descriptions of the changes since a revision, and when something changed checks the Markdown and comment rules on the added lines, evaluates every output and nixfmt-checks the changed Nix files, without building anything
+# Checks the descriptions of the changes since a revision, and when something changed checks the Markdown and comment rules on the added lines, looks for personal mentions in shared files, evaluates every output and nixfmt-checks the changed Nix files, without building anything
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
@@ -129,6 +129,42 @@ for file in "${files[@]}"; do
     printf "  line %s %s\n" "$line" "$reason"
   done <<<"$problems"
 done
+
+# Shared files stay impersonal, so the users named in home/configurations and the hosts of the git remotes only appear in the configurations
+names=()
+for file in home/configurations/*@*.nix; do
+  [[ -e $file ]] || continue
+  user=${file##*/}
+  user=${user%@*}
+  # SteamOS calls everyone deck, which is also the machine's name
+  [[ $user == deck ]] || names+=("$user")
+done
+remotes=$(jj --ignore-working-copy git remote list) || die "jj git remote list failed"
+while read -r _ url; do
+  [[ $url =~ ^([a-z+]+://)?([^@/]+@)?([^:/]+\.[^:/]+)[:/] ]] || continue
+  case ${BASH_REMATCH[3]} in
+    # Public forges are named all over, in flake inputs and links
+    github.com | gitlab.com | codeberg.org | tangled.org) ;;
+    *) names+=("${BASH_REMATCH[3]}") ;;
+  esac
+done <<<"$remotes"
+# Spelled so the pattern doesn't match itself, with a lookahead that skips Vim patterns with optional letters
+pattern='s?h[e](?!\?\w)|h(er(s|self)?|im(self)?|is)'
+for name in "${names[@]}"; do pattern+="|${name//./\\.}"; done
+tip=$(jj --ignore-working-copy log --no-graph -r @ -T commit_id) || die "can't read @"
+git_dir=$(jj --ignore-working-copy git root) || die "can't find the git repo"
+rc=0
+personal=$(git --git-dir "$git_dir" grep -nIiP -e "\b($pattern)\b" "$tip" -- . \
+  ':!flake.lock' ':!secrets' ':!home/configurations' ':!nixos/configurations') || rc=$?
+[[ $rc -le 1 ]] || die "git grep for personal mentions failed"
+# An input's URL can only be a literal in flake.nix
+personal=$(grep -vE '^flake\.nix:[0-9]+: *url = "' <<<"${personal//$tip:/}" || true)
+if [[ -z $personal ]]; then
+  report name ok "no personal mentions in shared files"
+else
+  report name FAIL "personal mentions in shared files (names, pronouns or own hosts)"
+  cut -c1-160 <<<"$personal" | sed "s/^/  /"
+fi
 
 # Markdown and the agent scripts never reach the flake, so changes to them alone skip the eval
 nix_files=()

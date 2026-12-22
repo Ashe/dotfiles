@@ -20,7 +20,7 @@
       package = pkgs.firefox-wayland;
 
       # Configure user profiles
-      profiles.ashe = {
+      profiles.${config.home.username} = {
         id = 0;
         isDefault = true;
 

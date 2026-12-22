@@ -21,7 +21,7 @@ in
 {
   options.agents.skills = lib.mkOption {
     type = lib.types.attrsOf lib.types.path;
-    # Personal skills win a name clash, since they know more about Ashe than the shared ones
+    # Personal skills win a name clash, since they know more about the user than the shared ones
     default = shared // personal;
     description = "Skills to install for every agent harness, each a folder holding a SKILL.md";
   };
