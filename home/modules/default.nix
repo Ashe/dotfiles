@@ -11,6 +11,7 @@
   (import ./fastfetch)
   (import ./firefox)
   (import ./flameshot)
+  (import ./fluxer)
   (import ./ghostty)
   (import ./mangohud)
   (import ./mpv)

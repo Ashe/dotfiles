@@ -5,11 +5,6 @@
   ...
 }:
 
-let
-  # Fluxer has no module, so it's themed whenever any of its builds is installed
-  fluxerInstalled = lib.any (pkg: lib.hasPrefix "fluxer" (lib.getName pkg)) config.home.packages;
-in
-
 # Noctalia's palette carried into other apps, with the fonts and icons that go with it
 {
   options.noctalia.themeing = {
@@ -240,7 +235,7 @@ in
           };
         }
       ))
-      (lib.mkIf fluxerInstalled (
+      (lib.mkIf config.fluxer.enable (
         let
           # Fluxer's solid base colours, leaving its translucent overlays and presence colours to sit on top
           fluxerColors =

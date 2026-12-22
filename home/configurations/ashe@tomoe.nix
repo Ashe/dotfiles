@@ -20,6 +20,7 @@
   dolphin.enable = true;
   fastfetch.enable = true;
   flameshot.enable = true;
+  fluxer.enable = true;
   mangohud.enable = true;
   neovim.enable = true;
   noctalia.enable = true;
@@ -67,7 +68,6 @@
           '';
         });
       })
-      fluxer-canary-bin
       gh
       gitea-cli
       glow
@@ -159,7 +159,7 @@
             maximize = true;
           }
           {
-            command = "fluxer-canary-bin";
+            command = "fluxer-canary";
             appId = "app.fluxer.FluxerDesktopCanary";
             maximize = true;
           }

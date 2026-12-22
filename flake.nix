@@ -43,6 +43,12 @@
       flake = false;
     };
 
+    # Fluxer canary's update manifest, which names the current AppImage and its hash
+    fluxer-canary = {
+      url = "file+https://pkgs.fluxer.com/desktop/canary/linux/x64/latest.json";
+      flake = false;
+    };
+
     # Noctalia desktop: no nixpkgs follows so store paths match the binary caches,
     # and the shell and compositor track the 'cachix' branch, which only points at cached commits
     noctalia.url = "github:noctalia-dev/noctalia/cachix";

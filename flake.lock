@@ -164,6 +164,18 @@
         "type": "github"
       }
     },
+    "fluxer-canary": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-sQGfROe2JW17CDBnOQb4KUxR4CHgkYW6+hJWMtNsKhA=",
+        "type": "file",
+        "url": "https://pkgs.fluxer.com/desktop/canary/linux/x64/latest.json"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://pkgs.fluxer.com/desktop/canary/linux/x64/latest.json"
+      }
+    },
     "flyline": {
       "inputs": {
         "nixpkgs": [
@@ -644,6 +656,7 @@
     },
     "root": {
       "inputs": {
+        "fluxer-canary": "fluxer-canary",
         "flyline": "flyline",
         "home-manager": "home-manager",
         "hyperline": "hyperline",

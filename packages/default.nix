@@ -8,5 +8,8 @@ in
     caddy-ca = pkgs."x86_64-linux".callPackage ./caddy-ca { };
     ladybird = pkgs."x86_64-linux".callPackage ./ladybird { src = inputs.ladybird; };
     mira = pkgs."x86_64-linux".callPackage ./mira { src = inputs.mira-t3; };
+    fluxer-canary = pkgs."x86_64-linux".callPackage ./fluxer-canary {
+      manifest = inputs.fluxer-canary;
+    };
   };
 }
