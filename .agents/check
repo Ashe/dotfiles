@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the descriptions of the changes since a revision, and evaluates every output and nixfmt-checks the changed Nix files when something changed, without building anything
+# Checks the descriptions of the changes since a revision, and when something changed checks the Markdown and comment rules on the added lines, evaluates every output and nixfmt-checks the changed Nix files, without building anything
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname "$0")/lib/common.sh"
@@ -23,9 +23,11 @@ ids=$(jj --ignore-working-copy log --no-graph -r "$from" -T 'commit_id ++ "\n"' 
 base=$ids
 
 failed=()
+warned=0
 report() {
   printf '%-4s %-4s %s\n' "$1" "$2" "$3"
   [[ $2 != FAIL ]] || failed+=("$1 $3")
+  [[ $2 != warn ]] || warned=$((warned + 1))
 }
 
 # Prints why a description breaks the repo's commit message rule, one reason per line
@@ -79,6 +81,54 @@ if [[ -z $changed ]]; then
   finish 0 "nothing changed since ${base:0:12}, and $described descriptions passed"
 fi
 mapfile -t files <<<"$changed"
+
+# The line rules only judge lines the session added, and after a rebase onto a newer trunk the lines its merged commits added aren't the session's
+lines_from=$base
+fork=$(jj --ignore-working-copy log --no-graph -r 'fork_point(trunk() | @)' -T commit_id 2>/dev/null) || fork=""
+if [[ -n $fork && $fork != "$base" && -n $(jj --ignore-working-copy log --no-graph -r "$base & ::$fork" -T commit_id 2>/dev/null) ]]; then
+  lines_from=$fork
+fi
+diff=$(jj --ignore-working-copy diff --git --context 0 --from "$lines_from" --to @) || die "jj diff --git from ${lines_from:0:12} failed"
+declare -A added=()
+while IFS=$'\t' read -r file line; do
+  [[ -n $file ]] || continue
+  added[$file]+="$line "
+done < <(awk -f "$lib_dir/added-lines.awk" <<<"$diff")
+
+lined=0
+for file in "${files[@]}"; do
+  [[ -v "added[$file]" ]] || continue
+  quoted=${file//\\/\\\\}
+  quoted=${quoted//\"/\\\"}
+  content=$(jj --ignore-working-copy file show -r @ "root:\"$quoted\"" 2>/dev/null) || continue
+  lang=""
+  case $file in
+    *.md) kind=md ;;
+    *.nix) kind=cmt lang=nix ;;
+    *.sh | *.bash) kind=cmt lang=sh ;;
+    *)
+      [[ ${content%%$'\n'*} =~ ^\#!.*[/\ ](ba)?sh([[:space:]]|$) ]] || continue
+      kind=cmt lang=sh
+      ;;
+  esac
+  if [[ $kind == md ]]; then
+    problems=$(awk -v added="${added[$file]}" -f "$lib_dir/check-markdown.awk" <<<"$content")
+  else
+    problems=$(awk -v added="${added[$file]}" -v lang="$lang" -f "$lib_dir/check-comments.awk" <<<"$content")
+  fi
+  lined=$((lined + 1))
+  if [[ -z $problems ]]; then
+    report "$kind" ok "$file"
+    continue
+  fi
+  status=warn
+  [[ $problems != *FAIL$'\t'* ]] || status=FAIL
+  report "$kind" "$status" "$file"
+  while IFS=$'\t' read -r level line reason; do
+    if [[ $level == warn ]]; then reason="(warning) $reason"; fi
+    printf "  line %s %s\n" "$line" "$reason"
+  done <<<"$problems"
+done
 
 # Markdown and the agent scripts never reach the flake, so changes to them alone skip the eval
 nix_files=()
@@ -160,6 +210,7 @@ if [[ ${#failed[@]} -gt 0 ]]; then
   list=$(printf "%s, " "${failed[@]}")
   finish 1 "FAIL ${list%, }; logs: $out"
 fi
-what="nixfmt of ${#nix_files[@]} files and $described descriptions"
-if $needs_eval; then what="eval of every output and $what"; fi
+what="nixfmt of ${#nix_files[@]} files, the added lines of $lined files and $described descriptions"
+if $needs_eval; then what="eval of every output, $what"; fi
+if [[ $warned -gt 0 ]]; then what="$what, with warnings in $warned files"; fi
 finish 0 "passed $what since ${base:0:12}; logs: $out"
