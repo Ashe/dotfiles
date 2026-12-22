@@ -92,7 +92,7 @@ in
 
     user = lib.mkOption {
       type = lib.types.str;
-      example = "alice";
+      example = "ashe";
       description = "User whose T3 Code runs the reviews. Mira runs as them while their T3 Code is open, reading secrets from ~/.config/mira/env and keeping state in ~/.local/state/mira.";
     };
 
@@ -111,7 +111,7 @@ in
     allowedSources = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      example = [ "192.0.2.10" ];
+      example = [ "192.168.1.83" ];
       description = "IPv4 addresses the firewall lets reach Mira, such as a forge that sends webhooks. Empty keeps Mira on localhost.";
     };
 
@@ -124,7 +124,7 @@ in
     forgejo.url = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "https://forge.example.com";
+      example = "https://forge.lab";
       description = "Forgejo to review pull requests on, with MIRA_FORGEJO_TOKEN and MIRA_FORGEJO_WEBHOOK_SECRET in ~/.config/mira/env. null turns Forgejo off.";
     };
 
@@ -174,7 +174,7 @@ in
         # Mira otherwise asks Forgejo once at boot and falls back to miracodeai
         MIRA_BOT_NAME = cfg.botName;
 
-        # Python's certifi ignores the system store, which holds any private CA
+        # Python's certifi ignores the system store, which holds lab's CA
         SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
         NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
       }

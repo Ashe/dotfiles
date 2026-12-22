@@ -1,11 +1,11 @@
 ---
 name: typed-secrets
-description: Use a password, token, PIN or other secret that only the user can type without it ever showing up - ask through the harness's secret prompt, read it only inside the command that uses it, and delete it there. Use whenever a command needs a secret from the user, such as sudo or a login.
+description: Use a password, token, PIN or other secret that only Ashe can type without it ever showing up - ask through the harness's secret prompt, read it only inside the command that uses it, and delete it there. Use whenever a command needs a secret from Ashe, such as sudo or a login.
 ---
 
 # typed-secrets
 
-Some commands need a secret only the user has, such as a sudo password, a token or a pairing code. The secret must never show up in the conversation, a log, a command line or a file that outlives the command that uses it.
+Some commands need a secret only Ashe has, such as a sudo password, a token or a pairing code. The secret must never show up in the conversation, a log, a command line or a file that outlives the command that uses it.
 
 ## Ask
 

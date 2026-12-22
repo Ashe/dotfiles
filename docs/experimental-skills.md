@@ -1,6 +1,6 @@
 # Experimental skills
 
-Skills and hooks to try out locally without committing them anywhere. They're the fourth tier, after the repo's `.agents/skills`, the personal skills in `home/modules/agents/skills`, and the skills for any project and anyone in the ai repo, the `ai` flake input. The agents home module sets this up with `agents.experimental`, which is on wherever `agents` is.
+Skills and hooks Ashe tries out locally without committing them anywhere. They're the fourth tier, after the repo's `.agents/skills`, the personal skills in `home/modules/agents/skills`, and the skills for any project and anyone in the [ai repo](https://forge.lab/ashe/ai), the `ai` flake input. The agents home module sets this up with `agents.experimental`, which is on wherever `agents` is.
 
 ## Where things go
 
@@ -24,4 +24,4 @@ Give an experimental skill a name no managed skill uses. Claude Code keeps both,
 
 ## Promoting
 
-Move the skill's folder into a tier that's in git and give it its final name: a repo's `.agents/skills`, `home/modules/agents/skills` here, or `skills` in the ai repo when it's about neither the user nor one project. A personal skill then needs a switch, and one in the ai repo an update of the `ai` input and a switch. When both have a skill of the same name, the personal one is installed and the switch warns about it.
+Move the skill's folder into a tier that's in git and give it its final name: a repo's `.agents/skills`, `home/modules/agents/skills` here, or `skills` in the ai repo when it's about neither Ashe nor one project. A personal skill then needs a switch, and one in the ai repo an update of the `ai` input and a switch. When both have a skill of the same name, the personal one is installed and the switch warns about it.

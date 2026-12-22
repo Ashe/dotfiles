@@ -1,6 +1,6 @@
 ---
 name: switch
-description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally home servers over ssh. Use when the user runs this skill, asks to switch in words, or a skill they ran hands over to it. Never use it on your own initiative, since it changes live machines.
+description: Switch this machine to the dotfiles' current configuration (nh os switch and nh home switch), and optionally home servers such as lab over ssh. Use when the user runs this skill, asks to switch in words, or a skill they ran hands over to it. Never use it on your own initiative, since it changes live machines.
 ---
 
 # switch
@@ -11,7 +11,7 @@ Scripts live in `.agents/lib/` of the checkout you started in. Call that `$LIB`.
 
 ## Targets
 
-By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add a remote host (one that `$LIB/remote.sh list` names) only when asked, and only if `$LIB/remote.sh <host> probe` succeeds. When the user names only remote hosts, leave this machine out, but still run step 1 of This machine first, since it fetches and asks when `@` has changes that won't be deployed. No other machine is a target.
+By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add a remote host (one that `$LIB/remote.sh list` names, lab today) only when asked, and only if `$LIB/remote.sh <host> probe` succeeds. When the user names only remote hosts, leave this machine out, but still run step 1 of This machine first, since it fetches and asks when `@` has changes that won't be deployed. No other machine is a target.
 
 ## Passwords
 

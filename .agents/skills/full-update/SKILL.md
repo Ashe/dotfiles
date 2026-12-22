@@ -1,6 +1,6 @@
 ---
 name: full-update
-description: All-in-one flow for the dotfiles - preview and apply flake updates, verify them and open a pull request, then switch this machine and optionally home servers, asking every question up front. Run only when the user runs this skill or asks for it in words.
+description: All-in-one flow for the dotfiles - preview and apply flake updates, verify them and open a pull request, then switch this machine and optionally home servers such as lab, asking every question up front. Run only when the user runs this skill or asks for it in words.
 disable-model-invocation: true
 ---
 
@@ -12,7 +12,7 @@ This skill delegates to the others by reading their `SKILL.md` files in `.agents
 
 ## 1. Ask everything first
 
-Ask in one go, with your harness's question tool and buttons where it has them. First list the remote hosts with `.agents/lib/remote.sh list` and probe each with `.agents/lib/remote.sh <host> probe`, and only offer those that answer.
+Ask in one go, with your harness's question tool and buttons where it has them. First list the remote hosts with `.agents/lib/remote.sh list` (lab today) and probe each with `.agents/lib/remote.sh <host> probe`, and only offer those that answer.
 
 - **Inputs:** all, pick some (list the direct inputs and how old each is), or none, which just deploys what's already committed.
 - **Machines:** this machine, and each remote host that answered.

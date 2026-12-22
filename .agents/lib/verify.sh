@@ -144,7 +144,7 @@ if $checks; then
       continue
     fi
     json=$out/$name.derivations.json
-    # Paths go through the environment because names like <user>@<host> aren't valid Nix path literals
+    # Paths go through the environment because names like ashe@tomoe aren't valid Nix path literals
     export VERIFY_CACHE_LIB=$lib_dir/verify-cache.nix VERIFY_CACHE_FILE=$json
     check='import (builtins.getEnv "VERIFY_CACHE_LIB") { file = builtins.getEnv "VERIFY_CACHE_FILE"; full = FULL; }'
     if nix derivation show --stdin <"$out/$name.to-build" >"$json" 2>"$out/$name.cache.err" \

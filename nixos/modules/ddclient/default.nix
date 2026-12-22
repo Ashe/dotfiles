@@ -166,7 +166,7 @@ in
         };
       };
 
-      # Tiny HTTP service on localhost — path is the FQDN to check (e.g. /jellyfin.example.com)
+      # Tiny HTTP service on localhost — path is the FQDN to check (e.g. /jellyfin.aas.sh)
       # Returns 200 if the DNS record matches the current public IP, 503 if stale, 404 if unknown.
       systemd.services.ddclient-dns-check = {
         description = "ddclient DNS health check";
