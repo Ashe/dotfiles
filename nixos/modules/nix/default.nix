@@ -8,7 +8,10 @@
 
 let
   lock = builtins.fromJSON (builtins.readFile "${inputs.self}/flake.lock");
-  lockedInput = name: lock.nodes.${lock.nodes.${lock.root}.inputs.${name}}.locked;
+  lockedNode = name: lock.nodes.${lock.nodes.${lock.root}.inputs.${name}};
+
+  # Read from the lock, since looking at an input itself would fetch it even on hosts that never use it
+  flakeInputs = lib.filterAttrs (name: _: name == "self" || (lockedNode name).flake or true) inputs;
 in
 {
   options.nix.config.enable = lib.mkEnableOption "nix.config";
@@ -40,8 +43,11 @@ in
       # Lets `nix run <input>#<package>` work from anywhere without keeping every input's source in the system
       registry = lib.mapAttrs (
         name: value:
-        if name == "nixpkgs" || name == "self" then { flake = value; } else { to = lockedInput name; }
-      ) (lib.filterAttrs (_: value: value._type or null == "flake") inputs);
+        if name == "nixpkgs" || name == "self" then
+          { flake = value; }
+        else
+          { to = (lockedNode name).locked; }
+      ) flakeInputs;
     };
   };
 }

@@ -43,6 +43,12 @@
       flake = false;
     };
 
+    # Skills for any project and any agent, which the agents module installs
+    ai = {
+      url = "git+https://forge.lab/ashe/ai";
+      flake = false;
+    };
+
     # Fluxer canary's update manifest, which names the current AppImage and its hash
     fluxer-canary = {
       url = "file+https://pkgs.fluxer.com/desktop/canary/linux/x64/latest.json";

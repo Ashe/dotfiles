@@ -46,7 +46,7 @@ How changes to these dotfiles are made, tested and merged, for Ashe and the agen
 | A new module | It does nothing until it's registered: `<name> = import ./<name>;` in `nixos/modules/default.nix`, or `(import ./<name>)` in `home/modules/default.nix`. |
 | `nixos/configurations/` or `home/configurations/` | `lab` is a remote server, and nothing reaches it unless Ashe asks. `artemis` is aarch64-darwin, so it's evaluated but not built. |
 | `packages/`, or a patch or override on any package, wrappers included | Ask Ashe before adding or extending a patch or override. Running a skill such as fix or update isn't permission to patch. Add a waiting marker when it has a checkable end. |
-| `home/modules/agents/` | Ashe's personal skills and hooks, used in every repo. New edits should describe outcomes and reasons and name no tool or service a repo may lack, such as Mira, Forgejo or jj. |
+| `home/modules/agents/` | Ashe's personal skills and hooks, used in every repo. New edits should describe outcomes and reasons and name no tool or service a repo may lack, such as Mira, Forgejo or jj. Skills that are about neither Ashe nor one project go in the [ai repo](https://forge.lab/ashe/ai), whose skills the module installs from the `ai` input. |
 | `.agents/skills/` | Repo skills. Switch, update and full-update only run when Ashe asks. Update and full-update set `disable-model-invocation`, so they're missing from an agent's skill list: when Ashe asks for an update in words, read their `SKILL.md` yourself. |
 | `.agents/lib/` | The rules for editing the scripts are comments in [`common.sh`](.agents/lib/common.sh). |
 | Markdown | One line per paragraph or list item. |

@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "ai": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797946651,
+        "narHash": "sha256-iCytJWP46KfmJizO8/gkfxDDkCkAIDWvy0cqPskkfWk=",
+        "ref": "refs/heads/main",
+        "rev": "d11974909c84a5d8991f410e29a234b8f1aab8ea",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://forge.lab/ashe/ai"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://forge.lab/ashe/ai"
+      }
+    },
     "bun2nix": {
       "inputs": {
         "flake-parts": [
@@ -656,6 +672,7 @@
     },
     "root": {
       "inputs": {
+        "ai": "ai",
         "fluxer-canary": "fluxer-canary",
         "flyline": "flyline",
         "home-manager": "home-manager",

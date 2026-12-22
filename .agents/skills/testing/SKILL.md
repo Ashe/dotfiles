@@ -41,7 +41,8 @@ An update touches every configuration, but building all of them mostly rebuilds 
 5. **lab** is a home server, so be thorough before it switches. Read the release notes of its services that jump a major version or flag breaking changes, and check option changes in the modules it enables. If a risk still isn't settled, build it locally before opening the pull request (`--build lab`, since lab is x86_64-linux), and record the risk so the switch can be held. The switch skill also builds lab on lab before every switch.
 6. **artemis** can't be built here, so eval and the cache check are as far as it goes. Name darwin-only risks in the report.
 7. **`packages`** other than ladybird, mira and fluxer-canary (firebot, caddy-ca) aren't used by any configuration, so they get eval and the cache check, and are built only when what they're built from changed in a way that looks risky, or when the user asks. ladybird builds from source for `ashe@tomoe` whenever its input or nixpkgs moves, which takes a long time, and a new upstream commit can break its `--replace-fail` substitutions or dependency list, so build it with `ashe@tomoe` when either moved. mira builds for `tomoe` from the mira-t3 input, its npm dependencies and its test suite, so build `mira` when that input or nixpkgs moved, since a new commit can change its `npmDepsHash` or break a test. fluxer-canary repackages the AppImage its input's manifest names, so build it with `ashe@tomoe` when that input moved, since a new release can rename what its `--replace-fail` substitutions and icon paths expect.
-8. **Report** what was built and why, what was only reasoned about, and any unsettled lab or darwin risks.
+8. **`ai`** holds skills for every agent, so when it moved, read the ones it added or changed and build `ashe@tomoe`.
+9. **Report** what was built and why, what was only reasoned about, and any unsettled lab or darwin risks.
 
 ## Refactors that should change nothing
 
