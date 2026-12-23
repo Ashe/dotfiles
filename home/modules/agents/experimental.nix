@@ -13,7 +13,7 @@ let
     let
       manifest = (pkgs.formats.json { }).generate "experimental-plugin.json" {
         name = "experimental";
-        description = "Ashe's local, uncommitted skills and hooks";
+        description = "Local, uncommitted skills and hooks";
       };
     in
     pkgs.runCommand "agents-experimental-claude-plugin" { } ''
