@@ -58,6 +58,7 @@
       # Programs
       bat
       bitwarden-desktop
+      cheat-engine
       (discord.override {
         # Discord 1.0.171 dropped the module updater and only finds modules through localModulesRoot
         unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {
@@ -79,7 +80,6 @@
           lib.replaceStrings [ "debug/build/native" ] [ "debug/build/magpie-platform-linux/native" ]
             old.postPatch;
       }))
-      scanmem
       sshfs
       tray-tui
       tree
@@ -100,6 +100,9 @@
 
     # Allow proprietary software
     allowUnfreePredicate = _: true;
+
+    # nixpkgs marks every version insecure over possible adware, so a version pin would only break updates
+    allowInsecurePredicate = pkg: lib.getName pkg == "cheat-engine";
   };
 
   # Configure programs
