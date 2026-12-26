@@ -1,37 +1,36 @@
 ---
 name: pull-request
-description: See your work in one of the user's repos through a pull request until it has merged - open it the way the repo says, watch it, find out why it hasn't merged yet and fix that, then clean up. Use once your changes are tested and ready to hand back.
+description: Open a pull request the user has asked for, then watch it, fix what its review and checks raise, and report where it stands until it's merged or closed. Use only when the user, or a brief or skill the user started, has asked for a pull request or for work to be merged, never just because the work is finished.
 ---
 
 # pull-request
 
-The outcome is your work merged into the repo's main branch. A pull request isn't done when it opens, when checks pass or when a review looks good: keep at it until it has merged. The user's words in the conversation come first, then the repo's guide (its `CONTRIBUTING.md`, `AGENTS.md` or similar), then these defaults.
+The outcome: the pull request passes its review and gets merged, and the user always knows where it stands. The user's words in the conversation come first, then the repo's guide and tooling, then these defaults.
 
-The repo's guide names its forge, its target branch, how a pull request is opened, how changes are described, what reviews or merges it and any exceptions. Read it before you open one.
+## Permission
 
-## Open it
+A pull request can be reviewed and merged without anyone stepping in, so opening one is the user's decision. It's given when they ask for a pull request or a merge, or when a brief or a skill they ran says so. Being asked for a change, or agreeing to a plan, isn't permission, and permission for one piece of work doesn't carry over to the next. Without it, leave the work on its own branch and say it's ready.
 
-- Hand back a few concise changes, one per logical piece, each described as the repo's guide says (otherwise match the repo's history), and tested.
-- Open it the way the guide says. Otherwise push a branch and open the pull request with your harness's tool or the forge's CLI.
-- The title is the first change's title when there's one change, and a summary of them otherwise. Write the description as `-` bullets with no attribution lines.
-- Write the description as the evidence a reviewer needs without your session: the issue the work came from (or the ticket's title, when the tracker is private and the repo isn't), the plan you followed and what its review changed in a few bullets when there was one, what changed, and how you tested it, with the commands you ran and what they reported.
-- Never push to the target branch, merge it yourself or get around the repo's protections, unless asked.
+Permission to open one covers seeing it through: pushing fixes and answering its review. Merging it yourself, pushing to the target branch or getting around the repo's protections needs to be asked for separately.
 
-## Watch it
+## Opening it
 
-- If your harness can watch a pull request, have it do that and end your turn: you're woken when a review or a merge arrives. Never poll with sleeps or loops.
-- Otherwise, check its reviews and state with the forge's CLI or API when the user or your harness brings you back.
+- Use the repo's template and way of opening one if it has them, otherwise the forge's CLI or your harness's tool.
+- Hold it to one topic, in a few concise commits written as the commit skill says.
+- The title follows the same rules as a commit subject. The description gives a reviewer what they need without your session: why the change exists, what changed, how it was tested with what the commands reported, and what wasn't tested. Leave out attribution lines.
 
-## Iterate until it merges
+## Watching it
 
-- When it hasn't merged, work out why from the pull request's state and the repo's guide: a review asking for changes, a reviewer who hasn't seen your latest push, failing checks, conflicts with the target branch, or a merge that waits on someone. Then do what the guide says for that case.
-- Read each review in full. Fix every finding that holds up in the change it belongs to, re-test, and update the pull request.
-- When a finding is wrong or out of scope, reply on the pull request saying why rather than changing the code.
-- When the latest review doesn't cover your latest push, or the review passed and it still hasn't merged, ask for a review or a merge the way the repo's guide says.
-- Stop only for a decision only the user can make. Then say what you were doing, which pull request and changes it's about, and where the work came from, so the user can pick it up.
+Let your harness wake you when the pull request changes, if it can, and end your turn. Never poll with sleeps or loops. If nothing can wake you, say so and check it when you're next asked.
 
-## Once it merges
+Each time it changes, find out what stands between it and the merge:
 
-- Stop watching it, if your harness was.
-- Clean up your workspace and branches as the workspace skill says.
-- Report the pull request's URL, its final review state and that it merged.
+- **The review or a check raised something:** fix what holds up in the commit it belongs to, test again and push. When a finding is wrong or out of scope, reply with the reason instead of changing the code.
+- **It conflicts with the target branch:** bring it up to date and test again.
+- **The review is older than your latest push:** ask for another the way that reviewer expects.
+- **It's approved and nothing merges it:** not every repo merges by itself, so tell the user it's ready and waiting for them.
+- **It needs a decision only the user can make:** say what the decision is, which pull request it's about and where the work came from, since they may be busy with other things.
+
+## Reporting
+
+Report when it opens, when it needs the user and when it ends, in a line or two: the link, the state of its review and checks, and what happens next. Once it's merged or closed, stop watching it and clean up as the workspace skill says.

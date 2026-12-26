@@ -5,7 +5,7 @@ description: Have a clean-slate reviewer check a plan before you act on it or sh
 
 # plan-review
 
-A reviewer with no context checks your plan before you start the work or show the plan to the user. It reviews the plan only, never code: code is reviewed on the pull request. This skill is standing permission to start the reviewer, except when you are a reviewer yourself. The user's words in the conversation come first, then the repo's guide (its `CONTRIBUTING.md`, `AGENTS.md` or similar), then these defaults.
+A reviewer with no context checks your plan before you start the work or show the plan to the user. It reviews the plan only, never code. This skill is standing permission to start the reviewer, except when you are a reviewer yourself. The user's words in the conversation come first, then the repo's guide (its `CONTRIBUTING.md`, `AGENTS.md` or similar), then these defaults.
 
 ## When
 
@@ -49,7 +49,7 @@ The repo's own rules win where they differ from these.
 - In jj repos, use jj for status, diffs, history and commits. Read-only git is fine, but never `git commit`, `git add`, `git checkout`, `git stash` or `git worktree add`.
 - No attribution anywhere: no `Co-Authored-By`, `Generated with` or similar lines in commits or pull requests.
 - Keep your work separate from other sessions and out of the user's own checkout, unless asked.
-- Changes reach the main branch only through pull requests. Never push to it, merge or get around the repo's protections unless asked.
+- Finished work waits on its own branch. Opening a pull request, merging, pushing to the main branch or getting around the repo's protections happens only when asked.
 - Never switch, deploy or otherwise change a live machine unless asked. Building is fine.
 - Update locks or add dependencies only when asked.
 - Never read, print or edit secrets. Ask the user to add one.

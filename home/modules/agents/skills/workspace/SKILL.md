@@ -10,5 +10,5 @@ The outcome: your edits never mix with another session's, and you leave nothing 
 - Before you change a file, make your own isolated copy of the repo, the way the repo's guide says or the sessions already in the repo do, and ask the user when neither is clear. Work that only reads needs none. Skip it only when asked to work in the main checkout itself, never because you seem to be alone.
 - Base it on what the work builds on, never on the main checkout's uncommitted state, and never rewrite changes you didn't make.
 - Work only in your copy, and keep your own working directory where it was.
-- Once your work has landed, or been handed back for the user to bring in, remove the copy and every branch you made, unless the user still has to act in it.
+- While finished work waits for the user to try it or decide on it, keep its branch and the copy, and say where both are. Once it has landed or been dropped, remove the copy and every branch you made.
 - Never remove the copy you're running in, since your session dies with it: ask whoever created it to remove it. Agents you start in copies of their own ask you rather than making more.

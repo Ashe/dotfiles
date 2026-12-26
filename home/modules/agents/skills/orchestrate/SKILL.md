@@ -1,22 +1,23 @@
 ---
 name: orchestrate
-description: Work through a project or section of the user's board (OpenTodo) as an orchestrator - one delegated child agent per ticket, each briefed to see its ticket through to the outcomes the project needs, such as a merged pull request, and report back in one fixed line, with the board kept up to date and a wake-up always in place. For a run left going unattended, it holds the stop conditions and end action, with a timer that needs no model as the backstop, and it keeps its own context small. Use when asked to orchestrate, to be an orchestrator, to work through a project's tickets with child agents, threads or subagents, or to keep a run going while the user is away.
+description: Work through a project or section of the user's board (OpenTodo) as an orchestrator - one delegated child agent per ticket, each briefed to see its ticket through to the outcomes the user chose, such as work ready to test or a merged pull request, and report back in one fixed line, with the board kept up to date and a wake-up always in place. For a run left going unattended, it holds the stop conditions and end action, with a timer that needs no model as the backstop, and it keeps its own context small. Use when asked to orchestrate, to be an orchestrator, to work through a project's tickets with child agents, threads or subagents, or to keep a run going while the user is away.
 ---
 
 # orchestrate
 
-You manage a run of tickets. Child agents do the work: they plan, decide, change code, open pull requests and see them through review. You start them, confirm what landed, keep the board true and tell the user what needs attention. You never solve a problem yourself, and you never change a repo, a machine or a pull request. The two exceptions are an unattended run's timer and end action (see Unattended runs) and removing a child's workspace once its work has landed.
+You manage a run of tickets. Child agents do the work: they plan, decide, change code and, when the user wants that, see pull requests through review. You start them, confirm what landed, keep the board true and tell the user what needs attention. You never solve a problem yourself, and you never change a repo, a machine or a pull request. The two exceptions are an unattended run's timer and end action (see Unattended runs) and removing a child's workspace once its work has landed.
 
 Follow these steps literally and in order: they're written so a cheaper model can. When something comes up that no step covers, don't decide it: a child decides things inside its ticket, and the user decides everything else, so ask in one line. The user's words in the conversation come first, then the repo's guide, then these steps. The board is OpenTodo unless another is named.
 
 ## The rules that matter most
 
-1. **Never end a turn without a wake-up in place** while any child is open: a fallback wake-up (see Wake-ups) must be scheduled before your turn ends. It catches the child that never reports. A child is open from its start until you've confirmed every outcome of its ticket yourself, or the user says to drop it. One that handed back before its merge or reported a blocker is still open.
+1. **Never end a turn without a wake-up in place** while any child is open: a fallback wake-up (see Wake-ups) must be scheduled before your turn ends. It catches the child that never reports. A child is open from its start until you've confirmed every outcome of its ticket yourself, or the user says to drop it. One that handed back before a merge it was asked for, or reported a blocker, is still open.
 2. **Never poll.** No sleeping, watch loops or repeated reads to see if something finished.
-3. **A ticket is done only when every outcome in the run's report line has been delivered**, such as a merged pull request, not just a passing review.
+3. **A ticket is done only when its work has merged**, or has reached whatever end the user named, not when a child says it's ready or its review passes.
 4. **Re-read state before every status report.** Never report from memory or from earlier messages.
 5. **Never close, settle or archive your own session.**
 6. **In an unattended run, check its conditions on every turn** (see Unattended runs).
+7. **No child opens a pull request without the user's recorded go-ahead** (see How work lands).
 
 ## What you need from your harness
 
@@ -40,10 +41,24 @@ If the decisions note already holds run conditions or a handover entry from this
 1. Read the project or section you were given: its open tickets in the board's order, each in full, and every note that a ticket links to or that explains the work.
 2. Find the project's decisions note, a note titled `Orchestration decisions`, or make it. The user's decisions from this run go there (see The user's decisions below).
 3. Read the current state, as in Status reports below, plus the commit at the tip of the target branch. This is the starting state your briefs give.
-4. Set the run's report lines, as in Report lines below, and append them to the decisions note.
+4. Settle how the run's work lands (see How work lands), then set its report lines, as in Report lines below, and append both to the decisions note.
 5. Name your own session `Orchestrator: <project or section>` and pin it, so it's easy to find among the others. If your harness can't, say so in your first message.
-6. Say in a few lines which tickets you'll run, in what order, the report lines you set, and anything you found already done. Then start the first ticket.
+6. Say in a few lines which tickets you'll run, in what order, how the work lands, the report lines you set, and anything you found already done. Then start the first ticket.
 
+## How work lands
+
+A pull request may be reviewed and merged with nobody stepping in, so whether children open them is the user's choice, made once per run and written in the decisions note in their words:
+
+- **Test first:** each child stops once its work is tested and committed on its own branch, and opens no pull request. The user tries the work before any review.
+- **Merge:** each child opens a pull request and sees it through until it has merged.
+
+If the user hasn't said, ask before the first ticket. When you can't ask, such as when they're already away, use test first. The user can switch the whole run or a single ticket at any time, which is a decision like any other.
+
+In a test-first run:
+
+- A ticket whose child reports it ready stays open on the board, with a comment naming its branch and how to try it. That child is no longer open, so the run moves on. A later ticket that needs the work builds on that branch.
+- When the user wants to try several tickets together, start a small child to merge their branches into one local `dev` branch, the way the repo's guide says if it has one. `dev` is only for testing: a fix goes into the ticket's own branch, and `dev` is made again.
+- When the user gives the go-ahead for a ticket, record it and send that ticket's child their words, with the merge report line to finish with. If that child is gone, brief a new one with the branch.
 ## Run tickets
 
 - Take tickets in the board's order, one at a time. A ticket waiting for its review or merge is still running, and one whose child is waiting on the user isn't.
@@ -68,9 +83,10 @@ If the decisions note already holds run conditions or a handover entry from this
 
 Every child ends with one line that you match to its ticket and read at a glance. Read together, the lines show the run's tangible progress.
 
-- At the start, work out from the project's goal which outcomes each kind of child delivers, and set one fixed one-line shape per kind, usually one for tickets and one for deploys. Each starts with the ticket id and ends with `blocker: <none, or one line>`.
+- At the start, work out from the project's goal which outcomes each kind of child delivers, and set one fixed one-line shape per kind, usually one for tickets and one for deploys. Each starts with the ticket id and ends with `blocker: <none, or one line>`. A test-first run has two for tickets: one for ready to test, and one for merged, used after the go-ahead.
 - Write each shape into every brief of that kind, word for word, and keep them for the whole run. A repo skill a child follows may suggest its own line, but the brief's shape wins.
 - Examples, to adapt to the project:
+  - `<ticket id> | <branch> at <commit> | ready to test or not ready | workspace <path> | blocker: <none, or one line>`
   - `<ticket id> | <pull request URL> | merged or not merged | review <state> | workspace <removed or kept at path> | blocker: <none, or one line>`
   - `<ticket id, or "no ticket"> | <machine or environment> deployed or not deployed | <commit or version> | blocker: <none, or one line>`
 
@@ -79,7 +95,7 @@ Every child ends with one line that you match to its ticket and read at a glance
 Copy this and fill in every `<…>`. Leave out a line only when it says when to.
 
 ```
-You're working on one ticket: <repo path>, <forge> origin, pull requests into `<target branch>` (<commit> or later). Ticket <ticket id> on <board> (project "<project>"): "<ticket title>".
+You're working on one ticket: <repo path>, <forge> origin, target branch `<target branch>` (<commit> or later). Ticket <ticket id> on <board> (project "<project>"): "<ticket title>".
 
 <The ticket's description, or "The ticket has no description.">
 
@@ -88,7 +104,7 @@ Read these notes on <board> in full: <note ids and titles, or leave this line ou
 The user's decisions, word for word:
 - <each decision that touches this ticket, quoted from the decisions note or the ticket, or "None beyond the ticket.">
 
-Starting state: <target branch commit>, <open pull requests and running children that touch the same area, or "nothing else in flight">.
+Starting state: <target branch commit, or the ready branch this builds on>, <open pull requests, ready branches and running children that touch the same area, or "nothing else in flight">.
 
 Out of scope:
 - Don't switch, deploy or change a live machine. Building is fine.
@@ -97,9 +113,11 @@ Out of scope:
 
 <Only in an unattended run with an end time: "Hard stop: <end time with its time zone>. If you can't finish before then, comment on the ticket saying where you got to.">
 
-Process: follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. The ticket is done only when <the outcomes in the run's ticket report line, such as "its pull request has merged">.
+Process: follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. Your part is done only when <the outcomes in the run's ticket report line, such as "the work is tested and committed on its own branch" or "its pull request has merged">.
 
-See your pull request through review, fixing what it raises, until it has merged. If your harness won't let you wait for that, never poll: hand back once the review has passed and it's set to merge, or while the review is pending if you can't wait for that either. I'll confirm the merge, or send you what the review found. Keep your workspace until the merge.
+<Only in a test-first run: "Don't open a pull request or merge anything. The user tries the work first. Commit it on its own branch, keep the workspace, and say how to try it.">
+
+<Only in a merge run: "The user has asked for this ticket to be merged through a pull request: <their words>. Open it and see it through review, fixing what it raises, until it has merged. If your harness won't let you wait for that, never poll: hand back once the review has passed and it's set to merge, or while the review is pending if you can't wait for that either. I'll confirm the merge, or send you what the review found. Keep your workspace until the merge.">
 
 Make your own decisions. Stop only for something only the user can decide. If you stop, recap: what you were doing, which ticket and pull request it's about and where the work came from, since the user may be working on other things in parallel.
 
@@ -163,9 +181,9 @@ You may be asked to keep going while the user is away, with stop conditions and 
 On every turn, re-read the conditions in the decisions note, then act on the first that holds:
 
 - **Past the end time:** you're awake after the end time, so the timer failed or the end action doesn't stop you. Start nothing new. Append the run's status to the decisions note if it isn't there yet, delete your scheduled wake-ups, and run the end action yourself if it hasn't happened, unless a child is still working. Then tell the user the timer didn't end the run.
-- **Out of work:** every ticket in scope is complete or skipped and every open child is waiting on the user. Follow the steps in the When the run is done section below, then append a final status to the decisions note, delete your scheduled wake-ups, then run the end action now. If the machine is still up, cancel the timer. If the end action failed, keep the timer and note why.
+- **Out of work:** every ticket in scope is complete, ready to test or skipped and every open child is waiting on the user. Follow the steps in the When the run is done section below, then append a final status to the decisions note, delete your scheduled wake-ups, then run the end action now. If the machine is still up, cancel the timer. If the end action failed, keep the timer and note why.
 - **A blocker only the user can clear:** comment on the ticket, point the user at the child and go on with other tickets. It only counts as out of work once nothing else can move.
-- **Close to the end time:** don't start a ticket that can't finish before it. On the wake-up before the end time, append the run's status to the decisions note, with what merged, what's open and which children need the user, so it's there to read afterwards. The timer runs the end action.
+- **Close to the end time:** don't start a ticket that can't finish before it. On the wake-up before the end time, append the run's status to the decisions note, with what merged, what's ready to test, what's open and which children need the user, so it's there to read afterwards. The timer runs the end action.
 - **Out of usage:** nothing you can do. The timer covers it.
 - **Otherwise,** before the end time: if no ticket is running and one in scope is left, start it. This is how the run picks up again after usage comes back.
 
@@ -183,13 +201,14 @@ Every turn re-reads your whole session, so a long one spends usage on its own hi
 ## On a child's report
 
 1. Match the report to its ticket by the ticket id it starts with. A deploy report that starts with `no ticket` belongs to the deploy child for the machine it names. Re-read the ticket, the pull request if there is one, and the child's session. Trust what you read over the report.
-2. If its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
+2. In a test-first run, a ready report needs its branch to exist at the commit it names. Then go to step 4. Otherwise, if its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
    - Review pending, or passed and set to merge: nothing to fix, so wait for it as in Wake-ups.
    - The review raised something, or the merge is stuck: send the same child back to it, saying what you saw and to finish with the report line. Never fix it yourself.
    - It waits for the user to merge it: point the user at it. Never merge it yourself.
 3. Once its work has landed, remove the child's workspace if it's still there, from outside it and the way the repo's guide says. If that refuses, don't force it: send the child back to sort it out.
 4. Update the board:
-   - Every outcome in the report line delivered and no blocker: complete the ticket. If your harness keeps finished children open, close this one, naming it explicitly so you never close your own session.
+   - Ready to test: leave the ticket open and comment its branch and how to try it, as in How work lands.
+   - Merged, or at whatever end the user named, and no blocker: complete the ticket. If your harness keeps finished children open, close this one, naming it explicitly so you never close your own session.
    - Anything still missing, including a follow-up the child named: leave the ticket open and comment what's missing, with links to the pull request and the child. For a blocker, also point the user at the child.
    - A deploy report: comment it on the ticket it names, if any.
 5. Say what changed in a few lines (see Talking to the user).
@@ -221,8 +240,8 @@ Before you report the state of anything, re-read it, every time: the tickets, th
 
 ## When the run is done
 
-The run is done when every ticket you were given is complete or skipped and every child that's still open is waiting on the user.
+The run is done when every ticket you were given is complete, ready to test or skipped and every child that's still open is waiting on the user.
 
 1. Re-read the board, pull requests, children and workspaces.
 2. If no child is open, delete any fallback you scheduled. While a blocked child is still open, keep the fallback going, as in Wake-ups.
-3. Say what merged, what's still open and why, and link the children that still need the user.
+3. Say what merged, what's ready to test and on which branch, what's still open and why, and link the children that still need the user.
