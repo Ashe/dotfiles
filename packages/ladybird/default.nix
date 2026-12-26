@@ -265,6 +265,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   cmakeFlags = [
     (lib.cmakeBool "LADYBIRD_ENABLE_LTO" false)
+    # The recorded cargo builds run scripts through /usr/bin/env, which the sandbox lacks
+    (lib.cmakeBool "LADYBIRD_CARGO_REPLAY" false)
     (lib.cmakeBool "ENABLE_NETWORK_DOWNLOADS" false)
     # Updates come from the flake input instead
     (lib.cmakeBool "LADYBIRD_ENABLE_UPDATE_CHECK" false)

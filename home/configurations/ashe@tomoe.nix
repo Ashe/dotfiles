@@ -73,7 +73,12 @@
       glow
       halloy
       magic-wormhole-rs
-      mission-center
+      # Waiting: NixOS/nixpkgs#607267, then use plain mission-center
+      (mission-center.overrideAttrs (old: {
+        postPatch =
+          lib.replaceStrings [ "debug/build/native" ] [ "debug/build/magpie-platform-linux/native" ]
+            old.postPatch;
+      }))
       scanmem
       sshfs
       tray-tui
