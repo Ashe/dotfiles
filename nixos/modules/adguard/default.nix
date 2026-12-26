@@ -71,7 +71,15 @@
               answer = config.server.ip;
               enabled = true;
             }
-          ];
+          ]
+          # Public DNS points at the VPS then, so keep devices at home from going out to it and back
+          ++ lib.optionals (config.edge-tunnel.enable && config.server.publicDomain != null) (
+            lib.mapAttrsToList (name: _: {
+              domain = "${name}.${config.server.publicDomain}";
+              answer = config.server.ip;
+              enabled = true;
+            }) (lib.filterAttrs (_: svc: svc.public) config.caddy.services)
+          );
         };
       };
     };
