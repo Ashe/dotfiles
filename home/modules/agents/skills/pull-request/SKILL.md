@@ -9,7 +9,7 @@ The outcome: the pull request passes its review and gets merged, and the user al
 
 ## Permission
 
-A pull request can be reviewed and merged without anyone stepping in, so opening one is the user's decision. It's given when they ask for a pull request or a merge, or when a brief or a skill they ran says so. Being asked for a change, or agreeing to a plan, isn't permission, and permission for one piece of work doesn't carry over to the next. Without it, leave the work on its own branch and say it's ready.
+A pull request can be reviewed and merged without anyone stepping in, so opening one is the user's decision. It's given when they ask for a pull request or a merge, or when a brief or a skill they ran says so. Being asked for a change, or agreeing to a plan, isn't permission, and permission for one piece of work doesn't carry over to the next. Without it, the work stays on `dev` or its own branch, for the user to try.
 
 Permission to open one covers seeing it through: pushing fixes and answering its review. Merging it yourself, pushing to the target branch or getting around the repo's protections needs to be asked for separately.
 
@@ -33,4 +33,4 @@ Each time it changes, find out what stands between it and the merge:
 
 ## Reporting
 
-Report when it opens, when it needs the user and when it ends, in a line or two: the link, the state of its review and checks, and what happens next. Once it's merged or closed, stop watching it and clean up as the workspace skill says.
+Report when it opens, when it needs the user and when it ends, in a line or two: the link, the state of its review and checks, and what happens next. Once it's merged or closed, stop watching it, bring `dev` up to date with the main branch if the work came from there, and clean up as the workspace skill says.

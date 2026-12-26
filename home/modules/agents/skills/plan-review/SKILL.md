@@ -49,7 +49,7 @@ The repo's own rules win where they differ from these.
 - In jj repos, use jj for status, diffs, history and commits. Read-only git is fine, but never `git commit`, `git add`, `git checkout`, `git stash` or `git worktree add`.
 - No attribution anywhere: no `Co-Authored-By`, `Generated with` or similar lines in commits or pull requests.
 - Keep your work separate from other sessions and out of the user's own checkout, unless asked.
-- Finished work waits on its own branch. Opening a pull request, merging, pushing to the main branch or getting around the repo's protections happens only when asked.
+- Finished work collects on a local `dev` branch for the user to try. Opening a pull request, merging, pushing to the main branch or getting around the repo's protections happens only when asked.
 - Never switch, deploy or otherwise change a live machine unless asked. Building is fine.
 - Update locks or add dependencies only when asked.
 - Never read, print or edit secrets. Ask the user to add one.

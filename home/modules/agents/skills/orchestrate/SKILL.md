@@ -49,16 +49,15 @@ If the decisions note already holds run conditions or a handover entry from this
 
 A pull request may be reviewed and merged with nobody stepping in, so whether children open them is the user's choice, made once per run and written in the decisions note in their words:
 
-- **Test first:** each child stops once its work is tested and committed on its own branch, and opens no pull request. The user tries the work before any review.
+- **Test first:** each child stops once its work is tested and on the local `dev` branch, as the change skill says, and opens no pull request. The user tries the work before any review.
 - **Merge:** each child opens a pull request and sees it through until it has merged.
 
 If the user hasn't said, ask before the first ticket. When you can't ask, such as when they're already away, use test first. The user can switch the whole run or a single ticket at any time, which is a decision like any other.
 
 In a test-first run:
 
-- A ticket whose child reports it ready stays open on the board, with a comment naming its branch and how to try it. That child is no longer open, so the run moves on. A later ticket that needs the work builds on that branch.
-- When the user wants to try several tickets together, start a small child to merge their branches into one local `dev` branch, the way the repo's guide says if it has one. `dev` is only for testing: a fix goes into the ticket's own branch, and `dev` is made again.
-- When the user gives the go-ahead for a ticket, record it and send that ticket's child their words, with the merge report line to finish with. If that child is gone, brief a new one with the branch.
+- A ticket whose child reports it ready stays open on the board, with a comment naming its commits and how to try it. That child is no longer open, so the run moves on, and later tickets build on `dev`.
+- When the user gives the go-ahead for a ticket, record it and send that ticket's child their words, with the merge report line to finish with. If that child is gone, brief a new one with the commits. When everything on `dev` works, offer to take it further.
 ## Run tickets
 
 - Take tickets in the board's order, one at a time. A ticket waiting for its review or merge is still running, and one whose child is waiting on the user isn't.
@@ -86,7 +85,7 @@ Every child ends with one line that you match to its ticket and read at a glance
 - At the start, work out from the project's goal which outcomes each kind of child delivers, and set one fixed one-line shape per kind, usually one for tickets and one for deploys. Each starts with the ticket id and ends with `blocker: <none, or one line>`. A test-first run has two for tickets: one for ready to test, and one for merged, used after the go-ahead.
 - Write each shape into every brief of that kind, word for word, and keep them for the whole run. A repo skill a child follows may suggest its own line, but the brief's shape wins.
 - Examples, to adapt to the project:
-  - `<ticket id> | <branch> at <commit> | ready to test or not ready | workspace <path> | blocker: <none, or one line>`
+  - `<ticket id> | <commits> | on dev or not on dev | workspace <removed or kept at path> | blocker: <none, or one line>`
   - `<ticket id> | <pull request URL> | merged or not merged | review <state> | workspace <removed or kept at path> | blocker: <none, or one line>`
   - `<ticket id, or "no ticket"> | <machine or environment> deployed or not deployed | <commit or version> | blocker: <none, or one line>`
 
@@ -104,7 +103,7 @@ Read these notes on <board> in full: <note ids and titles, or leave this line ou
 The user's decisions, word for word:
 - <each decision that touches this ticket, quoted from the decisions note or the ticket, or "None beyond the ticket.">
 
-Starting state: <target branch commit, or the ready branch this builds on>, <open pull requests, ready branches and running children that touch the same area, or "nothing else in flight">.
+Starting state: <target branch commit>, <what `dev` holds on top of it>, <open pull requests and running children that touch the same area, or "nothing else in flight">.
 
 Out of scope:
 - Don't switch, deploy or change a live machine. Building is fine.
@@ -113,9 +112,9 @@ Out of scope:
 
 <Only in an unattended run with an end time: "Hard stop: <end time with its time zone>. If you can't finish before then, comment on the ticket saying where you got to.">
 
-Process: follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. Your part is done only when <the outcomes in the run's ticket report line, such as "the work is tested and committed on its own branch" or "its pull request has merged">.
+Process: follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. Your part is done only when <the outcomes in the run's ticket report line, such as "the work is tested and on `dev`" or "its pull request has merged">.
 
-<Only in a test-first run: "Don't open a pull request or merge anything. The user tries the work first. Commit it on its own branch, keep the workspace, and say how to try it.">
+<Only in a test-first run: "Don't open a pull request or merge anything. The user tries the work first. Put it on the local `dev` branch as the change skill says, and say how to try it.">
 
 <Only in a merge run: "The user has asked for this ticket to be merged through a pull request: <their words>. Open it and see it through review, fixing what it raises, until it has merged. If your harness won't let you wait for that, never poll: hand back once the review has passed and it's set to merge, or while the review is pending if you can't wait for that either. I'll confirm the merge, or send you what the review found. Keep your workspace until the merge.">
 
@@ -201,13 +200,13 @@ Every turn re-reads your whole session, so a long one spends usage on its own hi
 ## On a child's report
 
 1. Match the report to its ticket by the ticket id it starts with. A deploy report that starts with `no ticket` belongs to the deploy child for the machine it names. Re-read the ticket, the pull request if there is one, and the child's session. Trust what you read over the report.
-2. In a test-first run, a ready report needs its branch to exist at the commit it names. Then go to step 4. Otherwise, if its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
+2. In a test-first run, a ready report needs the commits it names to be on `dev`. Then go to step 4. Otherwise, if its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
    - Review pending, or passed and set to merge: nothing to fix, so wait for it as in Wake-ups.
    - The review raised something, or the merge is stuck: send the same child back to it, saying what you saw and to finish with the report line. Never fix it yourself.
    - It waits for the user to merge it: point the user at it. Never merge it yourself.
 3. Once its work has landed, remove the child's workspace if it's still there, from outside it and the way the repo's guide says. If that refuses, don't force it: send the child back to sort it out.
 4. Update the board:
-   - Ready to test: leave the ticket open and comment its branch and how to try it, as in How work lands.
+   - Ready to test: leave the ticket open and comment its commits and how to try it, as in How work lands.
    - Merged, or at whatever end the user named, and no blocker: complete the ticket. If your harness keeps finished children open, close this one, naming it explicitly so you never close your own session.
    - Anything still missing, including a follow-up the child named: leave the ticket open and comment what's missing, with links to the pull request and the child. For a blocker, also point the user at the child.
    - A deploy report: comment it on the ticket it names, if any.
@@ -244,4 +243,4 @@ The run is done when every ticket you were given is complete, ready to test or s
 
 1. Re-read the board, pull requests, children and workspaces.
 2. If no child is open, delete any fallback you scheduled. While a blocked child is still open, keep the fallback going, as in Wake-ups.
-3. Say what merged, what's ready to test and on which branch, what's still open and why, and link the children that still need the user.
+3. Say what merged, what's ready to test on `dev`, what's still open and why, and link the children that still need the user.
