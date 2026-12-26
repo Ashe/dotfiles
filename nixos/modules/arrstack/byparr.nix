@@ -13,7 +13,8 @@ in
 
   config = lib.mkIf (config.arrstack.enable && cfg.enable) (
     lib.mkMerge [
-      {
+      # Every service that uses byparr runs inside the VPN when there is one, so only run this without it
+      (lib.mkIf (!config.wireguard.enable) {
         systemd.tmpfiles.rules = [
           "d /var/lib/arrstack/byparr 0777 arrstack arrstack -"
         ];
@@ -42,7 +43,7 @@ in
           description = "Cloudflare solver (non-VPN)";
           ping = "http://127.0.0.1:${toString cfg.port}";
         };
-      }
+      })
 
       # Cloudflare clearance is tied to the IP that solved it, so services inside the VPN
       # need a byparr that also goes out through the VPN. It shares the namespace's network
