@@ -57,6 +57,12 @@ in
       description = "This server's IPv4 address inside the tunnel. The VPS forwards ports 80 and 443 to it without changing the visitor's address, and allows only this address as a /32 for this peer.";
     };
 
+    peerAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "10.83.0.1";
+      description = "The VPS's IPv4 address inside the tunnel, which the keepalive pings.";
+    };
+
     endpoint = lib.mkOption {
       type = lib.types.str;
       example = "1.2.3.4:51820";
@@ -135,6 +141,28 @@ in
         '';
         postShutdown = cleanup;
       };
+    };
+
+    # WireGuard looks for a restarted VPS only when data goes unanswered, which its own keepalives don't count as
+    systemd.services."wireguard-${interface}-ping" = lib.mkIf active {
+      description = "Reconnect ${interface} soon after the VPS restarts";
+      bindsTo = [ "wireguard-${interface}.service" ];
+      after = [ "wireguard-${interface}.service" ];
+      wantedBy = [ "wireguard-${interface}.service" ];
+      unitConfig.StartLimitIntervalSec = 0;
+      serviceConfig = {
+        ExecStart = "${pkgs.iputils}/bin/ping -q -i 10 -I ${cfg.address} ${cfg.peerAddress}";
+        DynamicUser = true;
+        Restart = "always";
+        RestartSec = "10s";
+      };
+    };
+
+    # Goes out to the VPS and back, so it needs the VPS, the tunnel, the forwarding and Caddy all working
+    uptime-kuma.monitors.edge-tunnel = lib.mkIf active {
+      type = "port";
+      host = lib.head (lib.splitString ":" cfg.endpoint);
+      port = config.caddy.httpsPort;
     };
   };
 }
