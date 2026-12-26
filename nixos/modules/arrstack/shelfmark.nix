@@ -53,11 +53,9 @@ in
         EXT_BYPASSER_URL =
           if vpn then "http://127.0.0.1:8191" else "http://127.0.0.1:${toString config.arrstack.byparr.port}";
       }
-      # Prowlarr runs on the host, which the namespace reaches over the veth link
+      # Prowlarr also runs inside the namespace when there is one
       // lib.optionalAttrs config.arrstack.prowlarr.enable {
-        PROWLARR_URL = "http://${
-          if vpn then config.wireguard.hostIP else "127.0.0.1"
-        }:${toString config.arrstack.prowlarr.port}";
+        PROWLARR_URL = "http://${host}:${toString config.arrstack.prowlarr.port}";
       }
       // lib.optionalAttrs config.qbittorrent.enable {
         QBITTORRENT_URL = "http://${config.wireguard.namespaceIP}:${toString config.qbittorrent.port}";
@@ -87,11 +85,6 @@ in
 
     # Register shelfmark with the wireguard module so it runs inside the namespace
     wireguard.services = lib.mkIf vpn [ "shelfmark" ];
-
-    # Let shelfmark reach prowlarr on the host from inside the namespace
-    networking.firewall.interfaces.veth-vpn.allowedTCPPorts = lib.mkIf (
-      vpn && config.arrstack.prowlarr.enable
-    ) [ config.arrstack.prowlarr.port ];
 
     # Expose shelfmark via caddy
     caddy.services.${cfg.subdomain} = {
