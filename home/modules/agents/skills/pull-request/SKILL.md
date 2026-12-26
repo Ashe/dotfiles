@@ -1,6 +1,6 @@
 ---
 name: pull-request
-description: Open a pull request the user has asked for, then watch it, fix what its review and checks raise, and report where it stands until it's merged or closed. Use only when the user, or a brief or skill the user started, has asked for a pull request or for work to be merged, never just because the work is finished.
+description: Open a pull request the user has asked for, then watch it, fix what its review and checks raise, and report where it stands until it's merged or closed and nothing of it is left behind. Use only when the user, or a brief or skill the user started, has asked for a pull request or for work to be merged, never just because the work is finished.
 ---
 
 # pull-request
@@ -33,4 +33,14 @@ Each time it changes, find out what stands between it and the merge:
 
 ## Reporting
 
-Report when it opens, when it needs the user and when it ends, in a line or two: the link, the state of its review and checks, and what happens next. Once it's merged or closed, stop watching it, bring `dev` up to date with the main branch if the work came from there, and clean up as the workspace skill says.
+Report when it opens, when it needs the user and when it ends, in a line or two: the link, the state of its review and checks, and what happens next. Once it's merged or closed, stop watching it.
+
+## After the merge
+
+A merge isn't finished until nothing of the work is left locally except what's on the main branch, and `dev`, if other work is waiting there, sits on top of that. Look for leftovers from this work wherever they are: copies of the repo, branches, commits, background processes, temporary files. Its copy or branch may be long gone while its commits are still there.
+
+- Remove what this work made once you've confirmed its content landed, since a squash merge can make merged work look unmerged and the reverse mistake loses work.
+- Leave everything else alone, since other sessions may be using it.
+- Then look at the repo again, and only call it clean if it is. Name anything of this work you had to keep, with the reason.
+
+If it closed without merging, ask before removing anything.
