@@ -58,6 +58,7 @@ In a test-first run:
 
 - A ticket whose child reports it ready stays open on the board, with a comment naming its commits and how to try it. That child is no longer open, so the run moves on, and later tickets build on `dev`.
 - When the user gives the go-ahead for a ticket, record it and send that ticket's child their words, with the merge report line to finish with. If that child is gone, brief a new one with the commits. When everything on `dev` works, offer to take it further.
+
 ## Run tickets
 
 - Take tickets in the board's order, one at a time. A ticket waiting for its review or merge is still running, and one whose child is waiting on the user isn't.
@@ -200,7 +201,7 @@ Every turn re-reads your whole session, so a long one spends usage on its own hi
 ## On a child's report
 
 1. Match the report to its ticket by the ticket id it starts with. A deploy report that starts with `no ticket` belongs to the deploy child for the machine it names. Re-read the ticket, the pull request if there is one, and the child's session. Trust what you read over the report.
-2. In a test-first run, a ready report needs the commits it names to be on `dev`. Then go to step 4. Otherwise, if its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
+2. If the child reports its work ready to test, check that the commits it names are on `dev`. If they are, go to step 4. If they aren't, send the same child back to put them there, and leave the ticket open. If the child was asked to merge instead, its pull request hasn't merged and there's no blocker, act on what the pull request shows, and leave the ticket open:
    - Review pending, or passed and set to merge: nothing to fix, so wait for it as in Wake-ups.
    - The review raised something, or the merge is stuck: send the same child back to it, saying what you saw and to finish with the report line. Never fix it yourself.
    - It waits for the user to merge it: point the user at it. Never merge it yourself.

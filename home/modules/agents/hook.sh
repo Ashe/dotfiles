@@ -837,7 +837,7 @@ check_bash() {
   fi
   if ((${#protected[@]})); then
     {
-      echo "Changes reach a protected branch only through a pull request, so agents never push to one, move it or rewrite its commits."
+      echo "Agents never push to a protected branch, move it or rewrite its commits."
       printf 'Blocked: %s.\n' "${protected[@]}"
       echo "Leave the work on dev or a branch of its own, and open a pull request only if the user asked for one."
     } >&2
