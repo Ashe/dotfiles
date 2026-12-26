@@ -48,7 +48,7 @@ in
 
   config = lib.mkIf cfg.enable {
 
-    # The workspace skill tells agents to run it
+    # The jj skill tells agents to run it
     home.packages = [ landed ];
   };
 }
