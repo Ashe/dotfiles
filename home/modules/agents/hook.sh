@@ -1,12 +1,10 @@
 # Harness-neutral checks for coding agents, with a thin adapter per harness
 
-# Exit 0 allows and exit 2 blocks or reports, so checks use other codes internally to tell those from a failing tool
+# Exit 0 allows and exit 2 blocks, so checks use another code internally to tell a block from a failing tool
 block=3
-# A Stop check that reports without blocking, so the agent isn't sent back to fix it
-warn=4
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | watch <session> <cwd> <file> | nudge-edit <session> <cwd> <file> | nudge-bash <session> <cwd> <command> | stop <session> <again> [<cwd>] | claude | codex" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | claude | codex" >&2
   exit 1
 }
 
@@ -41,25 +39,9 @@ split_command() {
   LC_ALL=C gawk -f "$AGENTS_HOOK_SPLIT" <<<"$1"
 }
 
-# Print the branches protected in the repo at protect_root, or in every listed repo when it's unknown
+# Print the branches agents never push to, move or rewrite in any repo, since changes reach them through pull requests
 protected_branches() {
-  local repo branch
-  while IFS=$'\t' read -r repo branch; do
-    [[ -n $branch ]] || continue
-    # shellcheck disable=SC2254 # the repos are globs
-    if [[ -z ${protect_root:-} ]]; then
-      echo "$branch"
-    else
-      case $protect_root in $repo) echo "$branch" ;; esac
-    fi
-  done <<<"${AGENTS_HOOK_PROTECTED_BRANCHES-$'*\tmain'}"
-}
-
-# Set protect_root to the repo a git or jj command changes, left empty on another host or when it can't be told
-find_protect_root() {
-  protect_root=""
-  [[ $remote == false && -z ${vars[GIT_DIR]:-} ]] || return 0
-  protect_root=$(find_root "$1") || protect_root=""
+  echo main
 }
 
 # True when a protected branch matches a value, compared as a glob unless another kind is named
@@ -312,15 +294,13 @@ scan_words() {
   program=${raw##*/}
   args=("${words[@]:1}")
 
-  if [[ ${changes_only:-} != true ]]; then
-    path_words
-    for word in "${checked[@]}" "${targets[@]}"; do
-      if secret_word "$word"; then
-        secret+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
-        break
-      fi
-    done
-  fi
+  path_words
+  for word in "${checked[@]}" "${targets[@]}"; do
+    if secret_word "$word"; then
+      secret+=("$program reaches decrypted secrets or the keys that decrypt them ($word)")
+      break
+    fi
+  done
 
   # Programs that change the files they're given
   case $program in
@@ -352,14 +332,6 @@ scan_words() {
       ;;
   esac
 
-  # Looking for changes only needs the commands that move into a folder or run others
-  if [[ ${changes_only:-} == true ]]; then
-    record_changes
-    case $program in
-      cd | pushd | bash | sh | zsh | dash | ksh | eval) ;;
-      *) return 0 ;;
-    esac
-  fi
   if [[ $remote == false ]]; then
     for word in "${targets[@]}"; do
       path=$(resolve "$word" "$dir") || continue
@@ -422,28 +394,6 @@ scan_words() {
   return 0
 }
 
-# Note the paths a local command changes, for the first-change nudge
-record_changes() {
-  local word path sub=""
-  [[ $remote == false ]] || return 0
-  for word in "${targets[@]}"; do
-    path=$(resolve "$word" "$dir") || continue
-    changes+=("$path")
-  done
-  for word in "${args[@]}"; do
-    if [[ $word != -* ]]; then
-      sub=$word
-      break
-    fi
-  done
-  # Discarding work changes files without naming them
-  case $program:$sub in
-    jj:abandon | jj:restore | git:restore) changes+=("$dir") ;;
-    git:checkout) [[ " ${args[*]} " != *" -- "* ]] || changes+=("$dir") ;;
-  esac
-  return 0
-}
-
 # Check a recursive search, which reads every file under its folders
 search_command() {
   local word path recursive=false searched=false
@@ -501,7 +451,7 @@ note_flakes() {
 
 # Check a git command: mutating git in a jj repo, and pushes to a protected branch
 git_command() {
-  local gitdir=$dir sub root elsewhere=false
+  local gitdir=$dir sub root
   while ((${#args[@]})); do
     case ${args[0]} in
       -C)
@@ -509,21 +459,13 @@ git_command() {
         args=("${args[@]:2}")
         ;;
       -c) args=("${args[@]:2}") ;;
-      --git-dir | --work-tree)
-        elsewhere=true
-        args=("${args[@]:2}")
-        ;;
-      --git-dir=* | --work-tree=*)
-        elsewhere=true
-        args=("${args[@]:1}")
-        ;;
+      --git-dir | --work-tree) args=("${args[@]:2}") ;;
+      --git-dir=* | --work-tree=*) args=("${args[@]:1}") ;;
       -*) args=("${args[@]:1}") ;;
       *) break ;;
     esac
   done
   [[ $remote == false ]] || gitdir=""
-  find_protect_root "$gitdir"
-  ! $elsewhere || protect_root=""
   sub=${args[0]:-}
   [[ $sub == worktree && ${args[1]:-} == add ]] && sub="worktree add"
   case $sub in
@@ -627,12 +569,9 @@ jj_command() {
       -R | --repository) jjdir=$(resolve "${ovalues[k]}" "$dir") || jjdir=$dir ;;
     esac
   done
-  find_protect_root "$jjdir"
-  if [[ -n $(protected_branches) ]]; then
-    for word in "${flags[@]}"; do
-      [[ $word != --ignore-immutable ]] || protected+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
-    done
-  fi
+  for word in "${flags[@]}"; do
+    [[ $word != --ignore-immutable ]] || protected+=("jj --ignore-immutable, which rewrites commits already on a protected branch")
+  done
 
   cmd=${pos[0]:-}
   sub=${pos[1]:-}
@@ -1009,250 +948,6 @@ check_edit() {
   return 0
 }
 
-# Where a session's watched repos live, or fail for a session id that isn't a plain name
-state_file() {
-  local base=${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/agents-hook
-  [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || return 1
-  mkdir -p "$base" || return 1
-  echo "$base/$1"
-}
-
-# Print the nearest folder holding .jj, which also works for a file that doesn't exist yet
-find_repo() {
-  local path=$1
-  while [[ $path == /* ]]; do
-    if [[ -d $path/.jj ]]; then
-      echo "$path"
-      return 0
-    fi
-    [[ $path != / ]] || return 1
-    path=${path%/*}
-    path=${path:-/}
-  done
-  return 1
-}
-
-# Only repos the module lists may run their check, since it is code from the repo
-checkable() {
-  local pattern
-  [[ -x $1/.agents/check ]] || return 1
-  while IFS= read -r pattern; do
-    [[ -n $pattern ]] || continue
-    # shellcheck disable=SC2254 # the patterns are globs
-    case $1 in $pattern) return 0 ;; esac
-  done <<<"${AGENTS_HOOK_CHECK_REPOS:-}"
-  return 1
-}
-
-# Before an edit, remember the repo's commit so the Stop hook knows whether the session changed it
-watch_edit() {
-  local session=$1 file=$3 state root commit seen
-  [[ $file == /* ]] || file=$2/$file
-  file=$(realpath -m -- "$file") || return 0
-  root=$(find_repo "$file") || return 0
-  checkable "$root" || return 0
-  state=$(state_file "$session") || return 0
-  if [[ -f $state ]]; then
-    while IFS=$'\t' read -r seen _; do
-      [[ $seen != "$root" ]] || return 0
-    done <"$state"
-  fi
-  commit=$(jj -R "$root" log --no-graph -r @ -T commit_id 2>/dev/null) || return 0
-  printf '%s\t%s\t%s\n' "$root" "$commit" "$commit" >>"$state" || true
-  return 0
-}
-
-# Print the workspaces and bookmarks left behind in the repo holding a folder, when the module lists that repo
-tidy_report() {
-  local root main repo name commit path work own kept listed=false
-  local -a keep=()
-  root=$(jj_root "$1") || return 0
-  main=$(jj -R "$root" --ignore-working-copy workspace root --name default 2>/dev/null) || return 0
-  while IFS= read -r repo; do
-    [[ -n $repo && $repo -ef $main ]] && listed=true
-  done <<<"${AGENTS_HOOK_TIDY_REPOS:-}"
-  $listed || return 0
-
-  while IFS=$'\t' read -r name commit; do
-    [[ -n $name && $name != default ]] || continue
-    path=$(jj -R "$main" --ignore-working-copy workspace root --name "$name" 2>/dev/null) || path=""
-    if [[ -z $path || ! -d $path ]]; then
-      echo "- workspace $name: its folder ${path:-(unknown)} is gone, so forget it with jj workspace forget $name"
-      continue
-    fi
-    # A workspace still in use either holds work of its own or changed within the hour
-    if [[ -n $(jj -R "$main" --ignore-working-copy log --no-graph -r "$commit & committer_date(after:\"1 hour ago\")" -T '"x"' 2>/dev/null) ]]; then
-      continue
-    fi
-    work="::$commit ~ ::(trunk() | (working_copies() ~ $commit))"
-    own=$(jj -R "$main" --ignore-working-copy log --no-graph -r "($work) ~ (empty() & description(exact:\"\"))" -T '"x"' 2>/dev/null) || continue
-    if [[ -z $own ]]; then
-      echo "- workspace $name at $path: no work of its own and idle for over an hour, so remove it once no session runs there"
-    # Squash and rebase merges land the work without its changes, so only its content shows it landed
-    elif agents-landed -R "$main" --ignore-working-copy "$work" >/dev/null 2>&1; then
-      echo "- workspace $name at $path: its work has landed on trunk and it has been idle for over an hour, so remove it once no session runs there"
-    fi
-  done < <(jj -R "$main" --ignore-working-copy workspace list -T 'name ++ "\t" ++ target.commit_id() ++ "\n"' 2>/dev/null)
-
-  mapfile -t keep <<<"${AGENTS_HOOK_KEEP_BOOKMARKS-main}"
-  while IFS=$'\t' read -r name commit; do
-    [[ -n $name ]] || continue
-    for kept in "${keep[@]}"; do
-      [[ $name != "$kept" ]] || continue 2
-    done
-    # A conflicted bookmark has no single target, so it can't be checked
-    if [[ -n $commit ]] && agents-landed -R "$main" --ignore-working-copy "::$commit" >/dev/null 2>&1; then
-      echo "- bookmark $name: its work has landed on trunk, so forget it with jj bookmark forget $name"
-    else
-      echo "- bookmark $name: forget it with jj bookmark forget $name once its work has landed"
-    fi
-  done < <(jj -R "$main" --ignore-working-copy bookmark list -T 'if(remote, "", name ++ "\t" ++ if(normal_target, normal_target.commit_id(), "") ++ "\n")' 2>/dev/null | sort -u)
-}
-
-# Print leftovers in the session's repo when they changed since the session last saw them, failing when there's nothing new
-tidy_stop() {
-  local state=$1 cwd=$2 report last=""
-  [[ -n $cwd ]] || return 1
-  report=$(tidy_report "$cwd")
-  [[ ! -f $state.tidy ]] || last=$(<"$state.tidy")
-  if [[ -z $report ]]; then
-    rm -f -- "$state.tidy"
-    return 1
-  fi
-  [[ $report != "$last" ]] || return 1
-  printf '%s\n' "$report" >"$state.tidy" || true
-  printf 'Workspaces and bookmarks left behind in this repo:\n%s\n\n' "$report"
-}
-
-# Run .agents/check in each repo the session edited since its last check, printing what failed
-check_stop() {
-  local session=$1 again=$2 cwd=${3:-} state root start checked current changed out rc result=0
-  local -a lines=() from=()
-  local -A seen=()
-  state=$(state_file "$session") || return 0
-  find "${state%/*}" -maxdepth 1 -type f -mtime +2 -delete 2>/dev/null || true
-  if [[ ! -f $state ]]; then
-    if tidy_stop "$state" "$cwd"; then
-      return "$warn"
-    fi
-    return 0
-  fi
-
-  while IFS=$'\t' read -r root start checked; do
-    # Parallel edits can watch a repo twice, and the first line holds the earliest commit
-    [[ -n $root && ! -v "seen[$root]" ]] || continue
-    seen[$root]=1
-    # A removed workspace or one the module doesn't list is dropped
-    checkable "$root" || continue
-
-    if ! current=$(jj -R "$root" log --no-graph -r @ -T commit_id 2>&1); then
-      printf 'Skipped .agents/check in %s: jj could not read the working copy.\n%s\n\n' "$root" "$current"
-      ((result == block)) || result=$warn
-      lines+=("$root"$'\t'"$start"$'\t'"$checked")
-      continue
-    fi
-    if [[ $current == "$checked" ]] \
-      || { changed=$(jj -R "$root" --ignore-working-copy diff --from "$checked" --to "$current" --name-only 2>/dev/null) && [[ -z $changed ]]; }; then
-      lines+=("$root"$'\t'"$start"$'\t'"$current")
-      continue
-    fi
-
-    # Checking from the session's first commit keeps files it left unformatted from counting as unformatted before
-    from=()
-    if jj -R "$root" --ignore-working-copy log --no-graph -r "$start" -T '""' >/dev/null 2>&1; then
-      from=(--from "$start")
-    fi
-    rc=0
-    out=$(cd "$root" && timeout 540 ./.agents/check "${from[@]}" 2>&1) || rc=$?
-    out=$(tail -n 60 <<<"$out")
-    if ((rc == 0)); then
-      lines+=("$root"$'\t'"$start"$'\t'"$current")
-      continue
-    fi
-    if ((rc == 1)) && [[ $again != true ]]; then
-      printf '.agents/check failed in %s after this session'\''s changes:\n%s\n' "$root" "$out"
-      echo "Fix what your changes broke. If a failure comes from changes you didn't make, leave it alone and say so instead."
-      echo
-      result=$block
-      lines+=("$root"$'\t'"$start"$'\t'"$checked")
-      continue
-    fi
-
-    # Reported once per state, so a failure the agent can't fix never loops
-    if ((rc == 1)); then
-      printf '.agents/check still fails in %s after a retry:\n%s\n\n' "$root" "$out"
-    else
-      printf '.agents/check could not run in %s (exit %s):\n%s\n\n' "$root" "$rc" "$out"
-    fi
-    ((result == block)) || result=$warn
-    lines+=("$root"$'\t'"$start"$'\t'"$current")
-  done <"$state"
-
-  if ((${#lines[@]})); then
-    printf '%s\n' "${lines[@]}" >"$state.tmp" && mv -f -- "$state.tmp" "$state"
-  else
-    rm -f -- "$state"
-  fi
-
-  # Leftovers are for the user, so a failure that sends the agent back leaves them for the next turn
-  if ((result != block)) && tidy_stop "$state" "$cwd"; then
-    result=$warn
-  fi
-  return "$result"
-}
-
-# Print, once per session, a pointer to how the user likes changes made, when a path is in a repo the module lists
-nudge_path() {
-  local session=$1 root pattern state shown guide listed=false
-  root=$(find_root "$2") || return 1
-  while IFS= read -r pattern; do
-    [[ -n $pattern ]] || continue
-    # shellcheck disable=SC2254 # the patterns are globs
-    case $root in $pattern) listed=true ;; esac
-  done <<<"${AGENTS_HOOK_NUDGE_REPOS:-}"
-  $listed || return 1
-  state=$(state_file "$session") || return 1
-  # Creating the marker fails when it exists, so parallel tool calls nudge once
-  (set -C && : >"$state.nudged") 2>/dev/null || return 1
-
-  shown=${root/#"$HOME"/\~}
-  guide="The change skill holds the user's definition of done for changing code, so read it"
-  if [[ -f $root/CONTRIBUTING.md ]]; then
-    guide="The change skill holds the user's definition of done for changing code, and $shown/CONTRIBUTING.md says how this repo takes changes, so read both"
-  fi
-  echo "This session has started changing files in $shown. $guide before going further. If other sessions use this checkout too, keep your work separate from theirs, starting with this first change, unless the user said otherwise."
-}
-
-# Print the first-change nudge for a file an edit tool is about to change
-nudge_edit() {
-  local session=$1 file=$3
-  [[ $file == /* ]] || file=$2/$file
-  file=$(realpath -m -- "$file") || return 0
-  nudge_path "$session" "$file" || true
-}
-
-# Print the first-change nudge for a shell command that changes files, which detection needn't catch every time
-nudge_bash() {
-  local session=$1 cwd=$2 cmd=$3 state path changes_only=true
-  local -a changes=() snapshot=() blocked=() secret=() protected=() editor=()
-  state=$(state_file "$session") || return 0
-  [[ ! -e $state.nudged ]] || return 0
-  grep -qE '(^|[^[:alnum:]_.-])(rm|rmdir|unlink|shred|truncate|touch|tee|chmod|chown|chgrp|mv|mkdir|cp|install|ln|rsync|sed|perl|dd|jj|git)([^[:alnum:]_.-]|$)|>' <<<"$cmd" || return 0
-  declare -gA vars=([HOME]=$HOME)
-  scan_commands "$cwd" false 0 "$cmd"
-  for path in "${changes[@]}"; do
-    if nudge_path "$session" "$path"; then
-      return 0
-    fi
-  done
-  return 0
-}
-
-# Add context for the model to a PreToolUse call without deciding it, so the user's permission rules still apply
-context() {
-  [[ -z $1 ]] || jq -n --arg context "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $context}}'
-}
-
 # Run a PreToolUse check, keeping its stdout from the harness, which reads stdout as JSON
 pre() {
   local reason rc=0
@@ -1264,28 +959,22 @@ pre() {
 
 # Claude Code: read the hook JSON and pass the exit code through
 claude() {
-  local input event tool cwd session agent value rc=0
+  local input event tool cwd value
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
   tool=$(jq -r '.tool_name // ""' <<<"$input")
   cwd=$(jq -r '.cwd // ""' <<<"$input")
-  session=$(jq -r '.session_id // ""' <<<"$input")
-  # Subagents share the session id but not its context, so each gets its own nudge
-  agent=$(jq -r '.agent_id // ""' <<<"$input")
   [[ -n $cwd ]] || cwd=$PWD
   case $event:$tool in
     PreToolUse:Bash | PreToolUse:Monitor)
       value=$(jq -r '.tool_input.command // ""' <<<"$input")
       [[ -n $value ]] || return 0
       pre check_bash "$cwd" "$value"
-      context "$(nudge_bash "$session${agent:+.$agent}" "$cwd" "$value")"
       ;;
     PreToolUse:Edit | PreToolUse:MultiEdit | PreToolUse:Write | PreToolUse:NotebookEdit)
       value=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$input")
       [[ -n $value ]] || return 0
       pre check_write "$cwd" "$value"
-      watch_edit "$session" "$cwd" "$value"
-      context "$(nudge_edit "$session${agent:+.$agent}" "$cwd" "$value")"
       ;;
     PreToolUse:Read | PreToolUse:Grep)
       value=$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")
@@ -1296,20 +985,6 @@ claude() {
       value=$(jq -r '.tool_input.file_path // ""' <<<"$input")
       [[ -n $value ]] || return 0
       check_edit "$cwd" "$value"
-      ;;
-    Stop:*)
-      value=$(jq -r '.stop_hook_active // false' <<<"$input")
-      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
-      case $rc in
-        0) ;;
-        "$block")
-          echo "$value" >&2
-          exit "$block"
-          ;;
-        # Claude Code shows a systemMessage to the user without sending the agent back
-        "$warn") jq -n --arg message "$value" '{systemMessage: $message}' ;;
-        *) return "$rc" ;;
-      esac
       ;;
   esac
 }
@@ -1327,13 +1002,12 @@ patch_files() {
 
 # Codex: read the hook JSON, which follows Claude Code's, where shell commands and apply_patch bodies arrive as tool_input.command
 codex() {
-  local input event tool cwd session value file nudge="" rc=0
+  local input event tool cwd value file
   local -a files=()
   input=$(cat)
   event=$(jq -r '.hook_event_name // ""' <<<"$input")
   tool=$(jq -r '.tool_name // ""' <<<"$input")
   cwd=$(jq -r '.cwd // ""' <<<"$input")
-  session=$(jq -r '.session_id // ""' <<<"$input")
   value=$(jq -r '.tool_input.command // ""' <<<"$input")
   [[ -n $cwd ]] || cwd=$PWD
   [[ $tool != apply_patch ]] || mapfile -t files < <(patch_files "$value")
@@ -1341,39 +1015,22 @@ codex() {
     PreToolUse:Bash)
       [[ -n $value ]] || return 0
       pre check_bash "$cwd" "$value"
-      context "$(nudge_bash "$session" "$cwd" "$value")"
       ;;
     PreToolUse:apply_patch)
       for file in "${files[@]}"; do
         pre check_write "$cwd" "$file"
       done
-      for file in "${files[@]}"; do
-        watch_edit "$session" "$cwd" "$file"
-        [[ -n $nudge ]] || nudge=$(nudge_edit "$session" "$cwd" "$file")
-      done
-      context "$nudge"
       ;;
     PostToolUse:apply_patch)
       for file in "${files[@]}"; do
         check_edit "$cwd" "$file"
       done
       ;;
-    Stop:*)
-      value=$(jq -r '.stop_hook_active // false' <<<"$input")
-      value=$(check_stop "$session" "$value" "$cwd") || rc=$?
-      case $rc in
-        0) ;;
-        # A blocked Stop sends the reason back to the agent as a new prompt
-        "$block") jq -n --arg reason "$value" '{decision: "block", reason: $reason}' ;;
-        "$warn") jq -n --arg message "$value" '{systemMessage: $message}' ;;
-        *) return "$rc" ;;
-      esac
-      ;;
   esac
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | read:3 | watch:4 | nudge-edit:4 | nudge-bash:4 | stop:3 | stop:4 | claude:1 | codex:1) ;;
+  bash:3 | edit:3 | write:3 | read:3 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1386,10 +1043,6 @@ set +e
     edit) check_edit "$2" "$3" ;;
     write) check_write "$2" "$3" ;;
     read) check_read "$2" "$3" ;;
-    watch) watch_edit "$2" "$3" "$4" ;;
-    nudge-edit) nudge_edit "$2" "$3" "$4" ;;
-    nudge-bash) nudge_bash "$2" "$3" "$4" ;;
-    stop) check_stop "$2" "$3" "${4:-}" >&2 ;;
     claude) claude ;;
     codex) codex ;;
   esac
@@ -1398,7 +1051,6 @@ status=$?
 case $status in
   0) exit 0 ;;
   "$block") exit 2 ;;
-  "$warn") exit 1 ;;
   *)
     echo "agents-hook: internal error (exit $status), check skipped" >&2
     exit 1

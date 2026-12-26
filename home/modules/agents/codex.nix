@@ -28,7 +28,6 @@ let
           hooks = [ command ];
         }
       ];
-      Stop = [ { hooks = [ command ]; } ];
     };
 in
 {

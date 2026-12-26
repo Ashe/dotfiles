@@ -11,7 +11,7 @@ How changes to these dotfiles are made, tested and merged, by hand or by an agen
 
 - Test every change as the [testing skill](.agents/skills/testing/SKILL.md) says before handing it back. Its [What a change reaches](.agents/skills/testing/SKILL.md#what-a-change-reaches) section says what to evaluate and build for each kind of file.
 - Add all new files before evaluating, building or switching, since flakes only see what git tracks. With jj, `jj st` does that.
-- `.agents/check` is the quick check the agents module runs after a turn that edited the repo. It never builds a configuration, so it doesn't replace the testing skill.
+- `.agents/check` is the quick check, which the [testing skill](.agents/skills/testing/SKILL.md#commands) describes.
 
 ## Style
 
