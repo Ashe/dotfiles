@@ -12,6 +12,7 @@
   crowdsec = import ./crowdsec;
   ddclient = import ./ddclient;
   dropbox = import ./dropbox;
+  edge-forward = import ./edge-forward;
   edge-tunnel = import ./edge-tunnel;
   forgejo = import ./forgejo;
   freshrss = import ./freshrss;

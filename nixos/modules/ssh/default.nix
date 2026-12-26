@@ -17,7 +17,8 @@
         description = ''
           Set true to skip the sanity check that services.openssh.enable
           agrees with whether config.server.domain is set. Leave this false
-          unless you're deliberately building a config with no SSH at all.
+          unless you're deliberately building a config with no SSH at all, or
+          a server with SSH that has no local domain, such as a VPS.
         '';
       };
 

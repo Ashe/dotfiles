@@ -46,6 +46,7 @@
   };
   jellyfin = 8096;
   wireguard.health = 9999;
+  edgeTunnel = 51820;
 
   # Platform or upstream listeners, not application backend options.
   caddy = {

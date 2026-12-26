@@ -37,6 +37,8 @@ else if elem user eligible then
   line user
 else if length eligible == 1 then
   line (head eligible)
+else if eligible == [ ] && hasKeys users.root then
+  "error ${name} only lets root in, so it keeps no checkout and is deployed from another machine"
 else if eligible == [ ] then
   "error ${name} has no normal user in wheel with authorized keys to log in as"
 else

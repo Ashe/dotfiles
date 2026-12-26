@@ -7,7 +7,7 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
 usage="usage: remote.sh [-C repo] list | remote.sh [-C repo] <host> probe | sync <commit> | build | switch --password-file <file> | run --password-file <file> <script> [args] | log <path>|latest | health [--baseline <path>] | tls
-Remote hosts are the nixosConfigurations at main@origin that run sshd, apart from this machine, and DOTFILES_REMOTE_<HOST>=user@address[:port] stands in for the flake when it can't say how to reach one
+Remote hosts are the nixosConfigurations at main@origin that run sshd, apart from this machine and those only root can log in to, and DOTFILES_REMOTE_<HOST>=user@address[:port] stands in for the flake when it can't say how to reach one
 (exit 0 ok, 1 failed or found problems, 2 usage or tool error, sync 3 the host has local work, sync 4 the host is on another commit, switch 3 no exit line so it may still be running)"
 # The harness's secret file must not outlive this command, whatever happens
 take_password_file "$@"
@@ -77,7 +77,13 @@ if [[ $1 == list ]]; then
         printf '%s %s %s ~/%s\n' "$h" "$dest" "$port" "$checkout"
         found+=("$h")
         ;;
-      1) [[ $reason == *"has no sshd"* ]] || { note "skipped $h: $reason"; failed+=("$h"); } ;;
+      1)
+        case $reason in
+          *"has no sshd"*) ;;
+          *"only lets root in"*) note "left out $h: $reason" ;;
+          *) note "skipped $h: $reason"; failed+=("$h") ;;
+        esac
+        ;;
       *) note "skipped $h: it doesn't evaluate at main@origin"; failed+=("$h") ;;
     esac
   done <<<"$names"
