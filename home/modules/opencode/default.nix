@@ -23,12 +23,9 @@
           providers.strata = {
             name = "Strata (local)";
             package = "@ai-sdk/openai-compatible";
-            settings = {
-              baseURL = "http://127.0.0.1:${toString config.strata.port}/v1";
-              apiKey = "{file:${config.strata.apiKeyFile}}";
-            };
+            settings.baseURL = "http://127.0.0.1:${toString config.strata.port}/v1";
 
-            # Strata lists context sizes and image support the way OpenRouter does
+            # llama-swap lists context sizes and image support the way OpenRouter does
             discovery.format = "openrouter";
           };
         })

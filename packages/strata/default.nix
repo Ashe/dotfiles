@@ -3,6 +3,7 @@
   lib,
   fetchurl,
   appimageTools,
+  buildFHSEnv,
 }:
 
 let
@@ -15,6 +16,16 @@ let
   };
 
   appimageContents = appimageTools.extract { inherit pname version src; };
+
+  # The terminal version inside the AppImage, which serves models without the app
+  cli = buildFHSEnv (
+    appimageTools.defaultFhsEnvArgs
+    // {
+      pname = "${pname}-cli";
+      inherit version;
+      runScript = "${appimageContents}/usr/lib/Strata/control/bin/strata";
+    }
+  );
 in
 appimageTools.wrapType2 {
   inherit pname version src;
@@ -28,6 +39,8 @@ appimageTools.wrapType2 {
     install -Dm444 \
       ${appimageContents}/usr/share/icons/hicolor/512x512/apps/strata-desktop.png \
       -t $out/share/icons/hicolor/512x512/apps
+
+    ln -s ${lib.getExe' cli "${pname}-cli"} $out/bin/${pname}-cli
   '';
 
   meta = {
