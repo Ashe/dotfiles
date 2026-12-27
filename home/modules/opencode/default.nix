@@ -14,7 +14,7 @@
     # Configure opencode - an opensource AI agent harness
     programs.opencode = {
       enable = true;
-      package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+      package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
       settings = builtins.fromJSON (builtins.readFile ./settings.json);
 
       # Formatters, matching the neovim conform set

@@ -70,7 +70,7 @@ let
       description = "Coding agent command that answers a single prompt and exits";
       default = [
         "claude --effort low --print"
-        "opencode2 run"
+        "opencode run"
       ];
     };
   };
