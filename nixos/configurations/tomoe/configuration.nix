@@ -87,6 +87,11 @@
   # Use Tailscale to connect out to other machines, without letting them connect in
   services.tailscale.extraSetFlags = [ "--shields-up" ];
 
+  # Let devices on lab's tailnet reach T3 Code, since their traffic arrives from lab's address
+  networking.firewall.extraCommands = lib.mkIf hosts.lab.tailscale.subnetRouter ''
+    iptables -I nixos-fw -p tcp -s ${hosts.lab.server.ip} --dport ${toString config.server.defaultPorts.t3code} -j nixos-fw-accept
+  '';
+
   # Trust lab's Caddy root CA so its .lab sites work over HTTPS
   security.pki.certificateFiles = lib.optional (
     hosts.lab.caddy.enable && hosts.lab.caddy.caCertificate != null
