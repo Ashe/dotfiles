@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  inputs,
+  hosts,
   ...
 }:
 
@@ -13,9 +13,9 @@ let
 
   # Every NixOS configuration in this flake that runs an ntfy server, with the topics its modules registered
   discovered = lib.mapAttrs (_: host: {
-    inherit (host.config.ntfy) url;
-    topics = map (topic: topic.name) (lib.attrValues host.config.ntfy.topics);
-  }) (lib.filterAttrs (_: host: host.config.ntfy.enable or false) inputs.self.nixosConfigurations);
+    inherit (host.ntfy) url;
+    topics = map (topic: topic.name) (lib.attrValues host.ntfy.topics);
+  }) (lib.filterAttrs (_: host: host.ntfy.enable or false) hosts);
 
   servers = lib.attrValues cfg.servers;
 

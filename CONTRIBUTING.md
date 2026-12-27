@@ -20,6 +20,7 @@ How changes to these dotfiles are made and tested.
 - Format the Nix files you touch with `nix run --inputs-from . nixpkgs#nixfmt -- <files>` before committing, unless they already failed `nixfmt --check` before your change.
 - Comments say why rather than what, in one line with no semicolons and no trailing full stop, or don't exist. Short labels above blocks (`# Configure ghostty`) and waiting markers are the exceptions. Leave existing comments alone.
 - When a workaround, pin, patch or local package has a checkable end, add a `# Waiting:` marker as the [upstream-patrol skill](.agents/skills/upstream-patrol/SKILL.md) describes, so the patrol notices when it can go.
+- Read what another machine has configured through the module arguments `hosts` and `homes`, such as `hosts.lab.server.ip`, rather than repeating it. Homes also get `host`, the NixOS machine they're on, which is null without one, so read it as `host.steam.enable or false`.
 - Write Markdown with one line per paragraph or list item.
 
 ## Commits

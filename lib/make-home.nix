@@ -5,12 +5,17 @@ let
   config-file = import "${self}/home/configurations/${user}@${host}.nix";
   isDarwin = inputs.nixpkgs.lib.hasSuffix "darwin" system;
   home-directory = if isDarwin then "/Users/${user}" else "/home/${user}";
+  machines = import ./machines.nix inputs;
 
 in
 inputs.home-manager.lib.homeManagerConfiguration {
   pkgs = inputs.nixpkgs.legacyPackages.${system};
   extraSpecialArgs = {
     inherit inputs;
+    inherit (machines) hosts homes;
+
+    # The NixOS machine this home is on, or null when it runs something else
+    host = machines.hosts.${host} or null;
     shared-lib = import ./shared;
   };
   modules = self.homeModules ++ [

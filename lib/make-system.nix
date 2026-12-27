@@ -11,6 +11,7 @@ lib.nixosSystem {
   system = "x86_64-linux";
   specialArgs = {
     inherit inputs;
+    inherit (import ./machines.nix inputs) hosts homes;
     shared-lib = import ./shared;
   };
   modules = (builtins.attrValues self.nixosModules) ++ [
