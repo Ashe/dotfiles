@@ -12,7 +12,10 @@
   dropbox.enable = true;
   noctalia.enable = true;
   steam.enable = true;
-  tailscale.enable = true;
+  tailscale = {
+    enable = true;
+    localDomains.lab = [ "192.168.1.83" ];
+  };
 
   # Review the dotfiles' pull requests on lab's Forgejo through T3 Code
   mira = {
@@ -60,12 +63,16 @@
   # Configure networking
   networking = {
     hostName = "tomoe";
-    networkmanager = {
-      enable = true;
+    networkmanager.enable = true;
+  };
 
-      # Allow connection to homelab
-      insertNameservers = [ "192.168.1.83" ];
-    };
+  # Look up everything else through lab for its ad blocking, or the router when lab is down
+  services.resolved.settings.Resolve = {
+    DNS = [
+      "192.168.1.83"
+      "192.168.1.1"
+    ];
+    Domains = [ "~." ];
   };
 
   # Use Tailscale to connect out to other machines, without letting them connect in
