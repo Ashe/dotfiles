@@ -120,6 +120,12 @@
     jujutsu
   ];
 
+  # Enable password management
+  services.oo7.enable = true;
+
+  # Let oo7 ask for the keyring password when it differs from the login one
+  services.dbus.packages = [ pkgs.gcr_3 ];
+
   # Kill processes when running out of RAM
   services.earlyoom = {
     enable = true;
