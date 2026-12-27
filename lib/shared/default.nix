@@ -1,4 +1,7 @@
 {
+  # Every port the machines and homes use, by service
+  ports = import ./ports.nix;
+
   # Read and parse a JSON file while stripping out // comments
   fromJsonFile =
     filepath:

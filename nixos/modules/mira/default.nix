@@ -104,7 +104,7 @@ in
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = 8000;
+      default = config.server.defaultPorts.mira;
       description = "Port for Mira's webhooks and dashboard.";
     };
 
@@ -131,7 +131,7 @@ in
     t3code = {
       endpoint = lib.mkOption {
         type = lib.types.str;
-        default = "http://127.0.0.1:3773/mcp";
+        default = "http://127.0.0.1:${toString config.server.defaultPorts.t3code}/mcp";
         description = "T3 Code's MCP endpoint, which runs the reviews.";
       };
 

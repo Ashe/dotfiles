@@ -3,6 +3,7 @@
   lib,
   inputs,
   pkgs,
+  shared-lib,
   ...
 }:
 
@@ -39,7 +40,7 @@ in
     enable = lib.mkEnableOption "Strata, with its models served on demand";
     port = lib.mkOption {
       type = lib.types.port;
-      default = 9292;
+      default = shared-lib.ports.strata;
       description = "Port on this machine where llama-swap serves Strata's models";
     };
     idleMinutes = lib.mkOption {

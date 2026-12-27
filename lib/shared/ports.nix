@@ -9,9 +9,11 @@
   homepage = 3020;
   kavita = 5000;
   mealie = 9925;
+  mira = 8000;
   ntfy = 2586;
   opentodo = 3050;
   qbittorrent = 8090;
+  strata = 9292;
   suwayomi = 4567;
   uptimeKuma = 3001;
   zerobyte = 4096;
@@ -59,6 +61,32 @@
     metrics = 6060;
   };
   ddclient.check = 9099;
+  discordRpc = 6463;
   dropbox = 17500;
+  dropboxLocal = [
+    17600
+    17603
+  ];
+  jellyfinDiscovery = 7359;
+  llmnr = 5355;
+  mdns = 5353;
+  steam = {
+    dedicatedServer = 27015;
+    remotePlay = [
+      10400
+      10401
+      27031
+      27032
+      27033
+      27034
+      27035
+      27036
+      27037
+    ];
+  };
+  t3code = 3773;
   tailscale = 41641;
+
+  # Strata's llama-swap gives each running model the next port from here
+  strataModels = 5800;
 }

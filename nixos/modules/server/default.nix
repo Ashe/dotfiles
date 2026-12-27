@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, shared-lib, ... }:
 
 {
   # Custom module containing commonly required data for service modules
@@ -31,5 +31,5 @@
     };
   };
 
-  config.server.defaultPorts = import ./ports.nix;
+  config.server.defaultPorts = shared-lib.ports;
 }
