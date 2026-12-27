@@ -1,4 +1,5 @@
 {
+  hosts,
   inputs,
   lib,
   pkgs,
@@ -58,10 +59,12 @@
   ##################
 
   # Let Forgejo webhooks reach Mira on tomoe as well as the internet
-  services.forgejo.settings.webhook.ALLOWED_HOST_LIST = "external,192.168.1.120";
+  services.forgejo.settings.webhook.ALLOWED_HOST_LIST = lib.concatStringsSep "," (
+    [ "external" ] ++ lib.optional hosts.tomoe.mira.enable hosts.tomoe.server.ip
+  );
 
-  # Exempt tomoe from AdGuard's rate limit, whose bursts of lookups otherwise fall through to the router
-  services.adguardhome.settings.dns.ratelimit_whitelist = [ "192.168.1.120" ];
+  # Exempt hosts from AdGuard's rate limit
+  services.adguardhome.settings.dns.ratelimit_whitelist = [ hosts.tomoe.server.ip ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;

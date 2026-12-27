@@ -5,7 +5,12 @@
   options.server = {
     ip = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
-      description = "Local IP address of this server";
+      description = "Local IP address of this machine";
+    };
+    router = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Local IP address of the router on this machine's network";
     };
     domain = lib.mkOption {
       type = lib.types.nullOr lib.types.str;

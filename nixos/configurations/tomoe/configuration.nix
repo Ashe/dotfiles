@@ -1,4 +1,7 @@
 {
+  config,
+  hosts,
+  lib,
   pkgs,
   ...
 }:
@@ -9,20 +12,29 @@
   # Custom modules #
   ##################
 
+  server = {
+    ip = "192.168.1.120";
+    router = "192.168.1.1";
+  };
+
   dropbox.enable = true;
   noctalia.enable = true;
   steam.enable = true;
   tailscale = {
     enable = true;
-    localDomains.lab = [ "192.168.1.83" ];
+    localDomains = lib.mkIf hosts.lab.adguard.enable {
+      ${hosts.lab.server.domain} = [ hosts.lab.server.ip ];
+    };
   };
 
   # Review the dotfiles' pull requests on lab's Forgejo through T3 Code
   mira = {
     enable = true;
     user = "ashe";
-    forgejo.url = "https://forge.lab";
-    allowedSources = [ "192.168.1.83" ];
+    forgejo.url = lib.mkIf (
+      hosts.lab.forgejo.enable != null
+    ) hosts.lab.services.forgejo.settings.server.ROOT_URL;
+    allowedSources = lib.optional (hosts.lab.forgejo.enable != null) hosts.lab.server.ip;
 
     # Sonnet reviews, Haiku is enough for indexing, and the other Claude models step in on usage limits
     settings.llm = {
@@ -68,10 +80,7 @@
 
   # Look up everything else through lab for its ad blocking, or the router when lab is down
   services.resolved.settings.Resolve = {
-    DNS = [
-      "192.168.1.83"
-      "192.168.1.1"
-    ];
+    DNS = lib.optional hosts.lab.adguard.enable hosts.lab.server.ip ++ [ config.server.router ];
     Domains = [ "~." ];
   };
 
@@ -79,7 +88,9 @@
   services.tailscale.extraSetFlags = [ "--shields-up" ];
 
   # Trust lab's Caddy root CA so its .lab sites work over HTTPS
-  security.pki.certificateFiles = [ ../lab/caddy-ca.crt ];
+  security.pki.certificateFiles = lib.optional (
+    hosts.lab.caddy.enable && hosts.lab.caddy.caCertificate != null
+  ) hosts.lab.caddy.caCertificate;
 
   # Enable GPU
   hardware.graphics = {
