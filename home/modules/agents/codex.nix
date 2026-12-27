@@ -16,6 +16,7 @@ let
       };
     in
     {
+      UserPromptSubmit = [ { hooks = [ command ]; } ];
       PreToolUse = [
         {
           matcher = "^(Bash|apply_patch)$";

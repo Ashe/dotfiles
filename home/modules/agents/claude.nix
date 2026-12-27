@@ -22,6 +22,7 @@ let
       };
       hooks = json.generate "agents-hooks.json" {
         hooks = {
+          UserPromptSubmit = [ { hooks = [ command ]; } ];
           PreToolUse = [
             {
               matcher = "Bash|Monitor";

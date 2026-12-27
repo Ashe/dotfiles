@@ -113,7 +113,7 @@ Out of scope:
 
 <Only in an unattended run with an end time: "Hard stop: <end time with its time zone>. If you can't finish before then, comment on the ticket saying where you got to.">
 
-Process: follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. Your part is done only when <the outcomes in the run's ticket report line, such as "the work is tested and on `dev`" or "its pull request has merged">.
+Process: open with your reading of the ticket as the understand skill says, then carry on without waiting for an answer. Follow the change skill and the repo's guide. Make your own workspace as the guide says, and start the reviewers those skills ask for. Your part is done only when <the outcomes in the run's ticket report line, such as "the work is tested and on `dev`" or "its pull request has merged">.
 
 <Only in a test-first run: "Don't open a pull request or merge anything. The user tries the work first. Put it on the local `dev` branch as the change skill says, and say how to try it.">
 

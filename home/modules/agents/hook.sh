@@ -4,7 +4,7 @@
 block=3
 
 usage() {
-  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | claude | codex" >&2
+  echo "usage: agents-hook bash <cwd> <command> | edit <cwd> <file> | write <cwd> <file> | read <cwd> <path> | prompt <text> | claude | codex" >&2
   exit 1
 }
 
@@ -948,6 +948,24 @@ check_edit() {
   return 0
 }
 
+# Print the reminder to agree on the problem before planning, unless the prompt runs a skill the user typed, which is their choice of plan
+check_prompt() {
+  local typed='^[[:space:]]*(/[A-Za-z0-9:_-]+|\$[a-z0-9:_-]+)([[:space:]]|$)'
+  [[ ! $1 =~ $typed ]] || return 0
+  echo "[understand hook] If this message asks for a change and the problem is not agreed yet, follow the understand skill before you plan or edit. Skip it for questions and for follow-ups to something already agreed."
+}
+
+# Answer a UserPromptSubmit event with the reminder, in the JSON Claude Code and Codex share
+prompt_event() {
+  local prompt reminder
+  # Subagents get their brief from an agent that already agreed on the problem
+  [[ $(jq -r '.agent_id // ""' <<<"$1") == "" ]] || return 0
+  prompt=$(jq -r '.prompt // ""' <<<"$1")
+  reminder=$(check_prompt "$prompt")
+  [[ -n $reminder ]] || return 0
+  jq -cn --arg text "$reminder" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $text}}'
+}
+
 # Run a PreToolUse check, keeping its stdout from the harness, which reads stdout as JSON
 pre() {
   local reason rc=0
@@ -966,6 +984,7 @@ claude() {
   cwd=$(jq -r '.cwd // ""' <<<"$input")
   [[ -n $cwd ]] || cwd=$PWD
   case $event:$tool in
+    UserPromptSubmit:*) prompt_event "$input" ;;
     PreToolUse:Bash | PreToolUse:Monitor)
       value=$(jq -r '.tool_input.command // ""' <<<"$input")
       [[ -n $value ]] || return 0
@@ -1012,6 +1031,7 @@ codex() {
   [[ -n $cwd ]] || cwd=$PWD
   [[ $tool != apply_patch ]] || mapfile -t files < <(patch_files "$value")
   case $event:$tool in
+    UserPromptSubmit:*) prompt_event "$input" ;;
     PreToolUse:Bash)
       [[ -n $value ]] || return 0
       pre check_bash "$cwd" "$value"
@@ -1030,7 +1050,7 @@ codex() {
 }
 
 case ${1:-}:$# in
-  bash:3 | edit:3 | write:3 | read:3 | claude:1 | codex:1) ;;
+  bash:3 | edit:3 | write:3 | read:3 | prompt:2 | claude:1 | codex:1) ;;
   *) usage ;;
 esac
 
@@ -1043,6 +1063,7 @@ set +e
     edit) check_edit "$2" "$3" ;;
     write) check_write "$2" "$3" ;;
     read) check_read "$2" "$3" ;;
+    prompt) check_prompt "$2" ;;
     claude) claude ;;
     codex) codex ;;
   esac
