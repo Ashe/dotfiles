@@ -50,7 +50,10 @@
   jellyfin.enable = "public";
   ntfy.enable = true;
   qbittorrent.enable = true;
-  tailscale.enable = true;
+  tailscale = {
+    enable = true;
+    subnetRouter = true;
+  };
   uptime-kuma.enable = true;
   wireguard.enable = true;
 
