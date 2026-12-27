@@ -12,6 +12,7 @@
   dropbox.enable = true;
   noctalia.enable = true;
   steam.enable = true;
+  tailscale.enable = true;
 
   # Review the dotfiles' pull requests on lab's Forgejo through T3 Code
   mira = {
@@ -66,6 +67,9 @@
       insertNameservers = [ "192.168.1.83" ];
     };
   };
+
+  # Use Tailscale to connect out to other machines, without letting them connect in
+  services.tailscale.extraSetFlags = [ "--shields-up" ];
 
   # Trust lab's Caddy root CA so its .lab sites work over HTTPS
   security.pki.certificateFiles = [ ../lab/caddy-ca.crt ];
