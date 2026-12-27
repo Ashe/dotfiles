@@ -24,7 +24,8 @@
       enable = true;
       port = config.tailscale.port;
       useRoutingFeatures = lib.mkIf config.tailscale.subnetRouter "server";
-      extraUpFlags = lib.mkIf config.tailscale.subnetRouter [
+      # NixOS only applies extraUpFlags when an auth key is set
+      extraSetFlags = lib.mkIf config.tailscale.subnetRouter [
         "--advertise-routes=${lib.concatStringsSep "." (lib.take 3 (lib.splitString "." config.server.ip))}.0/24"
       ];
     };
