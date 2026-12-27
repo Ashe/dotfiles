@@ -23,6 +23,7 @@
   (import ./obsidian)
   (import ./opencode)
   (import ./starship)
+  (import ./strata)
   (import ./streamlink)
   (import ./t3code)
   (import ./umbriel)

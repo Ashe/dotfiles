@@ -29,6 +29,7 @@
   obsidian.enable = true;
   opencode.enable = true;
   starship.enable = true;
+  strata.enable = true;
   streamlink.enable = true;
   t3code.enable = true;
   umbriel.enable = true;
