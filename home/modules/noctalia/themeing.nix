@@ -9,7 +9,7 @@
 {
   options.noctalia.themeing = {
     enable =
-      lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, WezTerm, T3 Code, Chatterino, Fluxer, fonts and icons"
+      lib.mkEnableOption "Noctalia theming for GTK, Qt, Umbriel, Luciole, WezTerm, T3 Code, Chatterino, Fluxer, fonts and icons"
       // {
         default = true;
       };
@@ -26,7 +26,7 @@
             enable_builtin_templates = true;
             builtin_ids = [
 
-              # KDE/Qt apps such as Dolphin, via ~/.config/kdeglobals
+              # KDE/Qt apps, via ~/.config/kdeglobals
               "kcolorscheme"
 
               # GTK apps, via ~/.config/gtk-*/gtk.css and the adw-gtk3 theme
@@ -35,7 +35,10 @@
 
               # Umbriel borders, tab bars and overview, via ~/.config/umbriel/noctalia.toml
               "umbriel"
-            ];
+            ]
+
+            # Luciole, via ~/.config/luciole/colors.toml
+            ++ lib.optional config.luciole.enable "luciole";
 
             # Copies Papirus into ~/.local/share/icons and recolors its folders to match the accent
             enable_community_templates = true;

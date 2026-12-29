@@ -17,10 +17,10 @@
   chatterino.enable = true;
   claude.enable = true;
   defaults.enable = true;
-  dolphin.enable = true;
   fastfetch.enable = true;
   flameshot.enable = true;
   fluxer.enable = true;
+  luciole.enable = true;
   mangohud.enable = true;
   neovim.enable = true;
   noctalia.enable = true;

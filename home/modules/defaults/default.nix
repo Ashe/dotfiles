@@ -44,7 +44,7 @@ let
       description = "File manager";
       mimeTypes = [ "inode/directory" ];
       default = [
-        "org.kde.dolphin.desktop"
+        "dev.noctalia.luciole.desktop"
         "org.gnome.Nautilus.desktop"
         "yazi.desktop"
       ];

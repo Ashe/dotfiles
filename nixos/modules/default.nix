@@ -21,6 +21,7 @@
   homepage = import ./homepage;
   jellyfin = import ./jellyfin;
   kavita = import ./kavita;
+  luciole = import ./luciole;
   mira = import ./mira;
   mullvad = import ./mullvad;
   noctalia = import ./noctalia;

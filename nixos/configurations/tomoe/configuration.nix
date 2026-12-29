@@ -18,6 +18,7 @@
   };
 
   dropbox.enable = true;
+  luciole.enable = true;
   noctalia.enable = true;
   steam.enable = true;
   tailscale = {
