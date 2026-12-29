@@ -19,6 +19,7 @@ in
       "Z /var/lib/arrstack/cleanuparr 0750 arrstack arrstack -"
     ];
 
+    # Waiting: nixpkgs#cleanuparr >= 2.11.5, then use services.cleanuparr instead of the upstream image and complete its task in OpenTodo
     virtualisation.oci-containers.containers.cleanuparr = {
       image = "ghcr.io/cleanuparr/cleanuparr:latest";
       ports = [ "127.0.0.1:${toString cfg.port}:11011" ];
