@@ -8,6 +8,7 @@
   caddy = import ./caddy;
   changedetection = import ./changedetection;
   cockpit = import ./cockpit;
+  cook-cli = import ./cook-cli;
   cosmic = import ./cosmic;
   crowdsec = import ./crowdsec;
   ddclient = import ./ddclient;

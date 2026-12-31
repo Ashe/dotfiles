@@ -40,6 +40,7 @@
   };
   changedetection.enable = true;
   cockpit.enable = true;
+  cook-cli.enable = true;
   crowdsec.enable = true;
   ddclient.porkbun.enable = true;
   forgejo.enable = "local";

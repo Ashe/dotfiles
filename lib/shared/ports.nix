@@ -5,6 +5,7 @@
   };
   changedetection = 5005;
   cockpit = 9090;
+  cookCli = 9080;
   forgejo = 3030;
   homepage = 3020;
   kavita = 5000;

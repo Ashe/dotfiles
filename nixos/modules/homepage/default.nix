@@ -96,6 +96,7 @@
             "Alloy"
             "Victoria Metrics"
             "Zerobyte"
+            "CookCLI"
             "ntfy"
             "changedetection.io"
             "Wireguard"
