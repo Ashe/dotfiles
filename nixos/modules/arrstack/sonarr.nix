@@ -44,5 +44,6 @@ in
         enableQueue = true;
       };
     };
+    homepage.logins.Sonarr.HOMEPAGE_VAR_SONARR_KEY = "sonarr-api-key";
   };
 }

@@ -178,5 +178,6 @@ in
         key = "{{HOMEPAGE_VAR_KAVITA_KEY}}";
       };
     };
+    homepage.logins.Kavita.HOMEPAGE_VAR_KAVITA_KEY = "kavita-api-key";
   };
 }

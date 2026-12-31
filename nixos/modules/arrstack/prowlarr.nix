@@ -61,5 +61,6 @@ in
         key = "{{HOMEPAGE_VAR_PROWLARR_KEY}}";
       };
     };
+    homepage.logins.Prowlarr.HOMEPAGE_VAR_PROWLARR_KEY = "prowlarr-api-key";
   };
 }

@@ -150,6 +150,10 @@
         password = "{{HOMEPAGE_VAR_QBITTORRENT_PASS}}";
       };
     };
+    homepage.logins.qBittorrent = {
+      HOMEPAGE_VAR_QBITTORRENT_USER = "qbittorrent-username";
+      HOMEPAGE_VAR_QBITTORRENT_PASS = "qbittorrent-password";
+    };
 
     # Ensure that wireguard is enabled for this module to function
     assertions = [

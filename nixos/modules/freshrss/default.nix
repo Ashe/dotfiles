@@ -155,6 +155,10 @@
           password = "{{HOMEPAGE_VAR_FRESHRSS_API_PASS}}";
         };
       };
+      homepage.logins.FreshRSS = {
+        HOMEPAGE_VAR_FRESHRSS_USER = "freshrss-username";
+        HOMEPAGE_VAR_FRESHRSS_API_PASS = "freshrss-api-password";
+      };
     }
   );
 }

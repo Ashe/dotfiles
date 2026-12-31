@@ -1,5 +1,10 @@
 { config, lib, ... }:
 
+let
+  missingKeys = login: lib.filter (key: !(config.secrets.available ? ${key})) (lib.attrValues login);
+  completeLogins = lib.filterAttrs (_: login: missingKeys login == [ ]) config.homepage.logins;
+  incompleteLogins = lib.filterAttrs (_: login: missingKeys login != [ ]) config.homepage.logins;
+in
 {
   options.homepage = {
 
@@ -30,6 +35,24 @@
         Per-service homepage widget definitions, keyed by the display
         name used in the dashboard layout. Other modules contribute
         to this attrset; this module decides ordering/grouping.
+      '';
+    };
+
+    logins = lib.mkOption {
+      type = with lib.types; attrsOf (attrsOf str);
+      default = { };
+      example = {
+        AdGuard = {
+          HOMEPAGE_VAR_ADGUARD_USER = "adguard-username";
+          HOMEPAGE_VAR_ADGUARD_PASS = "adguard-password";
+        };
+      };
+      description = ''
+        Logins the widgets in `homepage.services` need, keyed by the
+        same display name. Each maps an environment variable, used in
+        the widget as `{{HOMEPAGE_VAR_...}}`, to the name of the
+        secret holding its value. Modules declare theirs next to
+        their `homepage.services` entry.
       '';
     };
 
@@ -214,55 +237,22 @@
     };
 
     # Allow access to secrets
-    sops.templates.homepage-secrets =
-      lib.mkIf
-        (lib.all (k: config.secrets.available ? ${k}) [
-          "adguard-password"
-          "adguard-username"
-          "freshrss-api-password"
-          "freshrss-username"
-          "grafana-password"
-          "grafana-username"
-          "jellyfin-api-key"
-          "kavita-api-key"
-          "prowlarr-api-key"
-          "qbittorrent-password"
-          "qbittorrent-username"
-          "radarr-api-key"
-          "sonarr-api-key"
-          "suwayomi-password"
-          "suwayomi-username"
-        ])
-        {
-          mode = "0444";
-          restartUnits = [ "homepage-dashboard.service" ];
-          content = lib.concatMapStrings (line: line + "\n") [
-            "HOMEPAGE_VAR_ADGUARD_USER=${config.sops.placeholder.adguard-username}"
-            "HOMEPAGE_VAR_ADGUARD_PASS=${config.sops.placeholder.adguard-password}"
-            ""
-            "HOMEPAGE_VAR_SONARR_KEY=${config.sops.placeholder.sonarr-api-key}"
-            ""
-            "HOMEPAGE_VAR_RADARR_KEY=${config.sops.placeholder.radarr-api-key}"
-            ""
-            "HOMEPAGE_VAR_PROWLARR_KEY=${config.sops.placeholder.prowlarr-api-key}"
-            ""
-            "HOMEPAGE_VAR_QBITTORRENT_USER=${config.sops.placeholder.qbittorrent-username}"
-            "HOMEPAGE_VAR_QBITTORRENT_PASS=${config.sops.placeholder.qbittorrent-password}"
-            ""
-            "HOMEPAGE_VAR_JELLYFIN_KEY=${config.sops.placeholder.jellyfin-api-key}"
-            ""
-            "HOMEPAGE_VAR_KAVITA_KEY=${config.sops.placeholder.kavita-api-key}"
-            ""
-            "HOMEPAGE_VAR_FRESHRSS_USER=${config.sops.placeholder.freshrss-username}"
-            "HOMEPAGE_VAR_FRESHRSS_API_PASS=${config.sops.placeholder.freshrss-api-password}"
-            ""
-            "HOMEPAGE_VAR_GRAFANA_USER=${config.sops.placeholder.grafana-username}"
-            "HOMEPAGE_VAR_GRAFANA_PASSWORD=${config.sops.placeholder.grafana-password}"
-            ""
-            "HOMEPAGE_VAR_SUWAYOMI_USERNAME=${config.sops.placeholder.suwayomi-username}"
-            "HOMEPAGE_VAR_SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
-          ];
-        };
+    sops.templates.homepage-secrets = lib.mkIf (completeLogins != { }) {
+      mode = "0444";
+      restartUnits = [ "homepage-dashboard.service" ];
+      content = lib.concatMapStrings (
+        login:
+        lib.concatStrings (
+          lib.mapAttrsToList (var: key: "${var}=${config.sops.placeholder.${key}}\n") login
+        )
+      ) (lib.attrValues completeLogins);
+    };
+
+    warnings = lib.mapAttrsToList (
+      name: login:
+      "homepage: the ${name} widget can't log in until the host's secrets file has ${lib.concatStringsSep " and " (missingKeys login)}"
+    ) incompleteLogins;
+
     # Pass secrets via systemd EnvironmentFile
     systemd.services.homepage-dashboard = lib.mkIf (config.sops.templates ? homepage-secrets) {
       serviceConfig.EnvironmentFile = config.sops.templates.homepage-secrets.path;

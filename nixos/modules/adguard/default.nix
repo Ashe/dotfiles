@@ -141,5 +141,9 @@
         password = "{{HOMEPAGE_VAR_ADGUARD_PASS}}";
       };
     };
+    homepage.logins.AdGuard = {
+      HOMEPAGE_VAR_ADGUARD_USER = "adguard-username";
+      HOMEPAGE_VAR_ADGUARD_PASS = "adguard-password";
+    };
   };
 }

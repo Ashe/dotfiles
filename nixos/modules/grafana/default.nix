@@ -448,6 +448,10 @@
         };
       })
     ];
+    homepage.logins.Grafana = {
+      HOMEPAGE_VAR_GRAFANA_USER = "grafana-username";
+      HOMEPAGE_VAR_GRAFANA_PASSWORD = "grafana-password";
+    };
 
   };
 }

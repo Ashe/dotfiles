@@ -90,5 +90,6 @@
         expandOneStreamToTwoRows = false;
       };
     };
+    homepage.logins.Jellyfin.HOMEPAGE_VAR_JELLYFIN_KEY = "jellyfin-api-key";
   };
 }

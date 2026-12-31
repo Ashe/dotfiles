@@ -8,7 +8,10 @@
 let
   cfg = config.suwayomi;
   user = config.services.suwayomi-server.user;
-  hasSecrets = config.sops.templates ? suwayomi-secrets;
+  hasSecrets = lib.all (k: config.secrets.available ? ${k}) [
+    "suwayomi-password"
+    "suwayomi-username"
+  ];
   byparr = config.arrstack.enable && config.arrstack.byparr.enable;
 
   # Run inside the WireGuard namespace when there is one, like qBittorrent
@@ -117,18 +120,12 @@ in
       "d ${cfg.downloadsPath} 0755 ${user} ${config.services.suwayomi-server.group} -"
     ];
 
-    sops.templates.suwayomi-secrets =
-      lib.mkIf
-        (lib.all (k: config.secrets.available ? ${k}) [
-          "suwayomi-password"
-          "suwayomi-username"
-        ])
-        {
-          content = lib.concatMapStrings (line: line + "\n") [
-            "SUWAYOMI_USERNAME=${config.sops.placeholder.suwayomi-username}"
-            "SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
-          ];
-        };
+    sops.templates.suwayomi-secrets = lib.mkIf hasSecrets {
+      content = lib.concatMapStrings (line: line + "\n") [
+        "SUWAYOMI_USERNAME=${config.sops.placeholder.suwayomi-username}"
+        "SUWAYOMI_PASSWORD=${config.sops.placeholder.suwayomi-password}"
+      ];
+    };
 
     systemd.services.suwayomi-server.serviceConfig = {
       EnvironmentFile = lib.mkIf hasSecrets config.sops.templates.suwayomi-secrets.path;
@@ -224,6 +221,10 @@ in
         username = "{{HOMEPAGE_VAR_SUWAYOMI_USERNAME}}";
         password = "{{HOMEPAGE_VAR_SUWAYOMI_PASSWORD}}";
       };
+    };
+    homepage.logins.Suwayomi = lib.mkIf hasSecrets {
+      HOMEPAGE_VAR_SUWAYOMI_USERNAME = "suwayomi-username";
+      HOMEPAGE_VAR_SUWAYOMI_PASSWORD = "suwayomi-password";
     };
   };
 }

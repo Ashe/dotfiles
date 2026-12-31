@@ -43,5 +43,6 @@ in
         key = "{{HOMEPAGE_VAR_RADARR_KEY}}";
       };
     };
+    homepage.logins.Radarr.HOMEPAGE_VAR_RADARR_KEY = "radarr-api-key";
   };
 }

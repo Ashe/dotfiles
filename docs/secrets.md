@@ -29,7 +29,7 @@ The agents hook refuses `sops` commands that could show a value, such as `decryp
 
 - Only NixOS modules can use secrets: home modules have no `secrets` or `sops` options. `nixos/modules/secrets` already declares every top-level key of the host's file as `sops.secrets.<key>` with its `sopsFile` and `format`, so modules never add keys or set those two.
 - A module that needs one key sets only what differs from the defaults (root, mode `0400`) on `sops.secrets.<key>`, such as `owner`, `group`, `mode` or `restartUnits`, and reads the file through `config.sops.secrets.<key>.path`.
-- A file built from several keys, such as an environment file, is a `sops.templates.<name>` whose `content` uses `config.sops.placeholder.<key>` and is read through `config.sops.templates.<name>.path`. Homepage's module is an example.
+- A file built from several keys, such as an environment file, is a `sops.templates.<name>` whose `content` uses `config.sops.placeholder.<key>` and is read through `config.sops.templates.<name>.path`. Suwayomi's module is an example.
 - Set `restartUnits` on the secret or template when a service only reads it at start, so a changed value restarts the service.
 - Guard every use with `config.secrets.available ? <key>`, or `lib.all (k: config.secrets.available ? ${k}) [ ... ]` for several, so the configuration still evaluates before the user has added the key.
 
