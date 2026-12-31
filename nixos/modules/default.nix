@@ -3,6 +3,7 @@
   server = import ./server;
   secrets = import ./secrets;
   adguard = import ./adguard;
+  affine = import ./affine;
   arrstack = import ./arrstack;
   backups = import ./backups;
   caddy = import ./caddy;

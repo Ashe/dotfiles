@@ -111,6 +111,7 @@ in
             "FreshRSS"
             "Tangled"
             "OpenTodo"
+            "AFFiNE"
             "CrowdSec"
             "Shelfmark"
             "Cockpit"

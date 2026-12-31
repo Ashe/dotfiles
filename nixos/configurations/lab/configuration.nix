@@ -22,6 +22,7 @@
 
   ssh.enable = true;
   adguard.enable = true;
+  affine.enable = "local";
   arrstack = {
     enable = true;
     shelfmark.enable = false;

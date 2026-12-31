@@ -3,6 +3,10 @@
     web = 3000;
     dns = 53;
   };
+  affine = {
+    web = 3010;
+    redis = 6379;
+  };
   changedetection = 5005;
   cockpit = 9090;
   cookCli = 9080;
@@ -70,6 +74,7 @@
   jellyfinDiscovery = 7359;
   llmnr = 5355;
   mdns = 5353;
+  postgresql = 5432;
   steam = {
     dedicatedServer = 27015;
     remotePlay = [
