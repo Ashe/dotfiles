@@ -137,11 +137,11 @@ find_root() {
   return 1
 }
 
-# True for a file that holds or configures secrets: a repo's top-level secrets folder, .sops.yaml or a sops-encrypted file
+# True for a file that holds secrets: a repo's top-level secrets folder, apart from public keys, or a sops-encrypted file
 secret_file() {
   local path=$1 root
   secret_location "$path" && return 0
-  [[ ${path##*/} != .sops.yaml ]] || return 0
+  [[ $path != *.pub ]] || return 1
   if root=$(find_root "$path"); then
     case ${path#"$root"/} in
       secrets | secrets/*) return 0 ;;
@@ -304,7 +304,7 @@ scan_words() {
 
   # Programs that change the files they're given
   case $program in
-    rm | rmdir | unlink | shred | truncate | touch | tee | chmod | chown | chgrp | mv | mkdir)
+    shred | truncate | touch | tee | chmod | chown | chgrp | mv)
       for word in "${args[@]}"; do
         [[ $word == -* ]] || targets+=("$word")
       done
@@ -336,7 +336,7 @@ scan_words() {
     for word in "${targets[@]}"; do
       path=$(resolve "$word" "$dir") || continue
       if secret_file "$path"; then
-        secret+=("$program writes $word, which holds or configures secrets")
+        secret+=("$program writes $word, which holds secrets")
       fi
     done
   fi
@@ -357,8 +357,8 @@ scan_words() {
     jj) jj_command ;;
     nix) nix_command ;;
     nh | nixos-rebuild | nixos-rebuild-ng | home-manager) note_flakes ;;
-    sops) secret+=("sops, which decrypts, edits or re-keys secrets") ;;
-    caddy-ca) secret+=("caddy-ca, which writes secrets") ;;
+    sops) sops_command ;;
+    nix-shell) nix_shell_command ;;
     ssh-to-age)
       for word in "${args[@]}"; do
         [[ $word != -private-key ]] || secret+=("ssh-to-age -private-key, which reads a private key")
@@ -765,32 +765,54 @@ nix_command() {
   done
 
   case ${pos[0]:-} in
-    run | shell | develop)
-      for installable in "${pos[@]:1}"; do
-        [[ $installable == *'#'* ]] || continue
-        attr=${installable#*#}
-        attr=${attr%%^*}
-        attr=${attr##*.}
-        case $attr in
-          sops) secret+=("nix ${pos[0]} $installable, which runs sops") ;;
-          caddy-ca) secret+=("nix ${pos[0]} $installable, which writes secrets") ;;
-        esac
-        [[ ${pos[0]} != run ]] || break
-      done
-      if [[ ${pos[0]} == run ]]; then
-        installable=${pos[1]:-}
-        attr=${installable#*#}
-        attr=${attr%%^*}
-        attr=${attr##*.}
-        if [[ $installable == *'#'* && -n $attr ]]; then
-          nested_words "$attr" "${pos[@]:2}" "${after[@]}"
-        fi
-      elif ((${#after[@]})); then
+    run)
+      installable=${pos[1]:-}
+      attr=${installable#*#}
+      attr=${attr%%^*}
+      attr=${attr##*.}
+      # Without an attribute, a flake's own name is the best guess at what it runs
+      if [[ $installable != *'#'* ]]; then
+        attr=${installable%%\?*}
+        attr=${attr##*/}
+      fi
+      if [[ -n $attr ]]; then
+        nested_words "$attr" "${pos[@]:2}" "${after[@]}"
+      fi
+      ;;
+    shell | develop)
+      if ((${#after[@]})); then
         nested_words "${after[@]}"
       fi
       ;;
   esac
   return 0
+}
+
+# Check a sops command, letting through only the ones that never show a value
+sops_command() {
+  local sub=${args[0]:-} word
+  if ((${#args[@]} == 2)) && [[ ${args[1]} == --help || ${args[1]} == -h ]]; then return 0; fi
+  case $sub in
+    unset | updatekeys | rotate | encrypt | filestatus | completion | help | --help | -h | --version | -v) return 0 ;;
+    set)
+      for word in "${args[@]:1}"; do
+        case $word in
+          --value-stdin | --value-file) return 0 ;;
+        esac
+      done
+      secret+=("sops set without --value-stdin or --value-file, which puts the value in the command")
+      ;;
+    *) secret+=("sops${sub:+ $sub}, which isn't one of the commands known to keep values hidden: set, unset, updatekeys, rotate, encrypt and filestatus") ;;
+  esac
+}
+
+# Check the command nix-shell runs
+nix_shell_command() {
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    case ${args[i]} in
+      --run | --command) nested_commands "$remote" "${args[i + 1]:-}" ;;
+    esac
+  done
 }
 
 # Check the command ssh runs on another host
@@ -823,16 +845,16 @@ check_bash() {
   local -A seen=()
 
   # Most commands touch no guarded tool or path, so skip the parsing for them
-  grep -qE '(^|[^[:alnum:]_.-])(git|jj|nix|nh|nixos-rebuild|nixos-rebuild-ng|home-manager|sops|caddy-ca|ssh-to-age|age|rage|bash|sh|zsh|dash|ksh|eval|ssh|grep|egrep|rg|ag)([^[:alnum:]_.-]|$)|secrets|sops|ssh_host' <<<"$cmd" || return 0
+  grep -qE '(^|[^[:alnum:]_.-])(git|jj|nix|nh|nixos-rebuild|nixos-rebuild-ng|home-manager|nix-shell|sops|ssh-to-age|age|rage|bash|sh|zsh|dash|ksh|eval|ssh|grep|egrep|rg|ag)([^[:alnum:]_.-]|$)|secrets|sops|ssh_host' <<<"$cmd" || return 0
 
   declare -gA vars=([HOME]=$HOME)
   scan_commands "$cwd" false 0 "$cmd"
 
   if ((${#secret[@]})); then
     {
-      echo "Only the user reads or changes secrets, so agents never decrypt, print or write them, or read the keys that decrypt them."
+      echo "Agents may change secrets when the user asks, but never see them, so commands that could show a value or the keys that decrypt them are refused."
       printf 'Blocked: %s.\n' "${secret[@]}"
-      echo "Tell the user which secret is needed instead."
+      echo "Follow the repo's guide to changing secrets, and leave anything that needs to see a value to the user."
     } >&2
   fi
   if ((${#protected[@]})); then
@@ -878,16 +900,16 @@ check_bash() {
   return 0
 }
 
-# Check a file edit before it runs, so secrets are never written
+# Check a file edit before it runs, so secrets are never written in plain text
 check_write() {
   local file=$2 path
   [[ $file == /* ]] || file=$1/$file
   path=$(realpath -m -- "$file") || return 0
   if secret_file "$path"; then
     {
-      echo "Only the user edits secrets, so agents never write files that hold or configure them."
+      echo "Encrypted files are never edited directly, since that breaks them or leaves a secret in plain text."
       echo "Blocked: $file."
-      echo "Tell the user which keys and values are needed instead."
+      echo "Follow the repo's guide to changing secrets, or use sops set --value-stdin or sops unset if it has none, once the user has asked for the change."
     } >&2
     exit "$block"
   fi

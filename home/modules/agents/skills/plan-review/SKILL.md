@@ -52,7 +52,7 @@ The repo's own rules win where they differ from these.
 - Finished work collects on a local `dev` branch for the user to try. Opening a pull request, merging, pushing to the main branch or getting around the repo's protections happens only when asked.
 - Never switch, deploy or otherwise change a live machine unless asked. Building is fine.
 - Update locks or add dependencies only when asked.
-- Never read, print or edit secrets. Ask the user to add one.
+- Never read or print secrets, and change them only when asked.
 - Test every change before handing it back, and reproduce a failure before fixing it.
 - No hard-wrapped Markdown: one line per paragraph or list item.
 - Keep to the task: no unrelated refactors or cleanups.

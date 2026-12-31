@@ -9,9 +9,21 @@ How hosts get secrets and how agents work with them without ever seeing one.
 - A host points at its folder with `secrets.directory = "${inputs.self}/secrets/<host>";` in its configuration. `edge` uses a relative path instead, which copies only that folder, so the rest of the repo stays off a public machine.
 - On the host, a key decrypts to `/run/secrets/<key>` and a template renders to `/run/secrets/rendered/<name>`.
 
-## Only the user
+## Changing secrets
 
-Agents never run `sops`, decrypt, print, re-key or edit a secrets file, and never run `nix run .#caddy-ca`, which writes secrets. When a change needs a secret, tell the user the exact key names and what each value looks like, and they run `sops` on tomoe from the root of your workspace, or of `~/.dotfiles` when the user asked you to work there, since sops finds `.sops.yaml` and matches its rules from the current folder. Give them the whole command, such as `cd ~/.dotfiles-<topic> && sops secrets/<host>/secrets.yaml`. The same goes for a new host's `key.pub`, its `.sops.yaml` rule and its first `secrets.yaml`, and for a re-key when a file's recipients change. Run `jj st` in your workspace after the user adds files so the flake can see them, and keep them in your change.
+Agents add, generate, replace, remove and re-key secrets when the user asks for it in chat, and never otherwise. They never see a value: never decrypt or print one, never type one into a command or a file, and never ask for one in chat. Anything that needs to read a value is the user's to do.
+
+Run these from the root of your workspace, and keep the changed file in your change:
+
+- **Generate:** `.agents/lib/secret.sh <host> generate <key>` stores 64 random hex characters.
+- **Add one the user has:** ask through the harness's secret prompt with delivery to a file, as the typed-secrets skill says, then run `.agents/lib/secret.sh <host> add <key> <file>`, which stores it without a final newline and deletes the file. Without such a prompt, give the user the command `sops secrets/<host>/secrets.yaml` to run on tomoe from the root of your workspace.
+- **Replace:** add `--replace` to either, and only when the user asked to replace that key. Check first what uses it, since some values, such as `restic-password`, can't change without losing access to what they protect.
+- **Remove:** `.agents/lib/secret.sh <host> remove <key>`, once nothing in the configuration uses it.
+- **New host:** add its public key as `secrets/<host>/key.pub` and a rule in `.sops.yaml`, and the first `add` or `generate` creates its `secrets.yaml`.
+- **Re-key** after a file's recipients change in `.sops.yaml`: `nix run --inputs-from . nixpkgs#sops -- updatekeys --yes secrets/<host>/secrets.yaml`.
+- **Caddy's root CA:** `nix run .#caddy-ca -- <host>`.
+
+The agents hook refuses `sops` commands that could show a value, such as `decrypt` and `edit`, and reading decrypted secrets or the keys that decrypt them. It can't tell whether the user asked, so that part is up to you.
 
 ## Using a secret in a NixOS module
 
