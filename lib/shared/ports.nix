@@ -8,7 +8,6 @@
   forgejo = 3030;
   homepage = 3020;
   kavita = 5000;
-  mealie = 9925;
   mira = 8000;
   ntfy = 2586;
   opentodo = 3050;
