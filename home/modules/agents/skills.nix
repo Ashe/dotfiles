@@ -36,7 +36,6 @@ in
       name: source:
       lib.nameValuePair ".agents/skills/${name}" {
         inherit source;
-        recursive = true;
       }
     ) cfg.skills;
   };
