@@ -158,6 +158,11 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace Libraries/LibWebView/Profile.h \
       --replace-fail 'BROWSER_IS_RELEASE_BUILD ? "default"sv : "developer"sv' '"default"sv'
 
+    # Upstream looks for dbus-1.pc beside libdbus, but Nix keeps it in the dev output
+    # Waiting: 2027-02-01, then drop this if Ladybird finds dbus-1.pc by itself
+    substituteInPlace Libraries/LibWebView/CMakeLists.txt \
+      --replace-fail "\''${DBUS_LIBDIR}/pkgconfig" "${lib.getDev dbus}/lib/pkgconfig"
+
     # D-Bus needs an absolute path to activate the browser
     substituteInPlace Meta/CMake/freedesktop/org.ladybird.Ladybird.service \
       --replace-fail "Exec=ladybird" "Exec=$out/bin/ladybird"
