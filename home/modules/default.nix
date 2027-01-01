@@ -5,6 +5,7 @@
   (import ./btop)
   (import ./chatterino)
   (import ./claude)
+  (import ./codex)
   (import ./daw-plugins)
   (import ./defaults)
   (import ./fastfetch)

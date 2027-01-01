@@ -16,6 +16,7 @@
   btop.enable = true;
   chatterino.enable = true;
   claude.enable = true;
+  codex.enable = true;
   defaults.enable = true;
   fastfetch.enable = true;
   flameshot.enable = true;

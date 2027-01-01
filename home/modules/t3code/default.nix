@@ -15,7 +15,7 @@
     extraProviders = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
-      description = "Additional agent packages to put on t3code's PATH, e.g. codex";
+      description = "Additional agent packages to put on t3code's PATH, e.g. gemini-cli";
     };
   };
 
@@ -38,6 +38,7 @@
         # Only hand t3code the agents whose modules are enabled, using the same packages those modules install
         providers =
           lib.optionals config.claude.enable [ config.programs.claude-code.finalPackage ]
+          ++ lib.optionals config.codex.enable [ config.programs.codex.package ]
           ++ lib.optionals config.opencode.enable [ (asBinary "opencode" config.programs.opencode.package) ]
           ++ config.t3code.extraProviders;
 
