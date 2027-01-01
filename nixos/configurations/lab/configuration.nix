@@ -43,7 +43,6 @@
   cockpit.enable = true;
   cook-cli.enable = true;
   crowdsec.enable = true;
-  ddclient.porkbun.enable = true;
   edge-tunnel = {
     enable = true;
     endpoint = "136.144.155.112:${toString hosts.suzuka.edge-forward.port}";
