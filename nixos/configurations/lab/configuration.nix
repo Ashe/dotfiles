@@ -130,7 +130,7 @@
         "qbittorrent"
         "sonarr"
         "radarr"
-        "podman-cleanuparr"
+        "cleanuparr"
       ]
       (_: {
         unitConfig.RequiresMountsFor = [ "/data" ];

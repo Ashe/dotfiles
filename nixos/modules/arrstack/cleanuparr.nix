@@ -19,32 +19,22 @@ in
       "Z /var/lib/arrstack/cleanuparr 0750 arrstack arrstack -"
     ];
 
-    # Waiting: nixpkgs#cleanuparr >= 2.11.5, then use services.cleanuparr instead of the upstream image and complete its task in OpenTodo
-    virtualisation.oci-containers.containers.cleanuparr = {
-      image = "ghcr.io/cleanuparr/cleanuparr:latest";
-      ports = [ "127.0.0.1:${toString cfg.port}:11011" ];
-      volumes = [
-        "/var/lib/arrstack/cleanuparr:/config"
-        "/data/media:/data/media"
-        "/data/torrents:/data/torrents"
-      ];
-      environment = {
-        UMASK = "022";
+    services.cleanuparr = {
+      enable = true;
+      user = "arrstack";
+      group = "arrstack";
+      settings = {
+        CLEANUPARR_CONFIG_PATH = "/var/lib/arrstack/cleanuparr";
+        BIND_ADDRESS = "127.0.0.1";
+        PORT = cfg.port;
       };
-      extraOptions = [
-        "--pull=newer"
-        "--network=arrstack"
-        "--add-host=host.containers.internal:host-gateway"
-        "--userns=keep-id"
-        "--group-add=keep-groups"
-      ];
-      podman.user = "arrstack";
     };
 
-    systemd.services.podman-cleanuparr = {
-      after = [ "arrstack-network.service" ];
-      requires = [ "arrstack-network.service" ];
-    };
+    # Let it remove leftover downloads, since the unit mounts everything else read-only
+    systemd.services.cleanuparr.serviceConfig.ReadWritePaths = [
+      "/data/media"
+      "/data/torrents"
+    ];
 
     # Expose cleanuparr via caddy
     caddy.services.${cfg.subdomain}.port = cfg.port;
