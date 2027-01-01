@@ -21,6 +21,10 @@ let
     text = builtins.readFile ./landed.sh;
   };
 
+  promptHooks = lib.filter builtins.pathExists (
+    map (skill: "${skill}/hooks/prompt.sh") (lib.attrValues cfg.skills)
+  );
+
   # Harness-neutral hook script, with its tools pinned rather than taken from the agent's PATH
   hook = pkgs.writeShellApplication {
     name = "agents-hook";
@@ -34,7 +38,7 @@ let
       nixfmt
     ];
     runtimeEnv.AGENTS_HOOK_SPLIT = "${./split.awk}";
-    text = builtins.readFile ./hook.sh;
+    text = "prompt_hooks=(${lib.escapeShellArgs promptHooks})\n" + builtins.readFile ./hook.sh;
   };
 in
 {

@@ -970,11 +970,12 @@ check_edit() {
   return 0
 }
 
-# Print the reminder to agree on the problem before planning, unless the prompt runs a skill the user typed, which is their choice of plan
 check_prompt() {
-  local typed='^[[:space:]]*(/[A-Za-z0-9:_-]+|\$[a-z0-9:_-]+)([[:space:]]|$)'
-  [[ ! $1 =~ $typed ]] || return 0
-  echo "[understand hook] If this message asks for a change and the problem is not agreed yet, follow the understand skill before you plan or edit. Skip it for questions and for follow-ups to something already agreed."
+  local hook reminder
+  for hook in "${prompt_hooks[@]}"; do
+    reminder=$("$BASH" "$hook" <<<"$1") || return 1
+    [[ -z $reminder ]] || printf "%s\n" "$reminder"
+  done
 }
 
 # Answer a UserPromptSubmit event with the reminder, in the JSON Claude Code and Codex share
