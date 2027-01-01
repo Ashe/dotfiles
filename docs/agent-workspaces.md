@@ -1,6 +1,6 @@
 # Agent workspaces
 
-What's specific to this repo about the workspaces agents work in. The workspace and jj skills in the agents home module cover the rest.
+What's specific to this repo about the workspaces agents work in. The workspace skill in the agents home module and the experimental jj skill cover the rest.
 
 - `~/.dotfiles` is the user's checkout. Outside the user asking you to work there, never edit its files or rewrite its `@` or the changes under it, from there or from a workspace. The snapshot any jj command takes there, such as `jj st`, is fine. A follow-up to work the user has already brought into `~/.dotfiles` goes in a new change on top of it.
 - From `~/.dotfiles`, make a workspace with `WS=$(.agents/lib/workspace.sh new <topic> --base dev)`. It prints the new folder, `~/.dotfiles-<topic>`, with `-2` and so on added when the name is taken, and colocates it with git so Nix can read it as a flake. Leave out `--base` when there's no `dev`, to start from origin's `main` instead, which it fetches first, and its `result:` line says so if that fetch failed. Pass the folder to scripts with `-C "$WS"`, and run `$WS/.agents/lib` scripts when you changed them.
