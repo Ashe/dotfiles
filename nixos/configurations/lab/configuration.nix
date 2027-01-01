@@ -44,6 +44,11 @@
   cook-cli.enable = true;
   crowdsec.enable = true;
   ddclient.porkbun.enable = true;
+  edge-tunnel = {
+    enable = true;
+    endpoint = "136.144.155.112:${toString hosts.suzuka.edge-forward.port}";
+    publicKey = "D1mr034nozBtObUzhk7E22g076gOea00/1RsuVHg8WY=";
+  };
   forgejo.enable = "local";
   freshrss.enable = true;
   grafana.enable = true;

@@ -6,7 +6,7 @@ How hosts get secrets and how agents work with them without ever seeing one.
 
 - Each host with secrets has one sops file, `secrets/<host>/secrets.yaml`, with one value per top-level key. Keys are lowercase kebab-case, and an assertion fails eval if a top-level line isn't one.
 - `.sops.yaml` lists who can decrypt each file: the host's own key (`ssh-to-age < secrets/<host>/key.pub`) and the admin age key on tomoe.
-- A host points at its folder with `secrets.directory = "${inputs.self}/secrets/<host>";` in its configuration. `edge` uses a relative path instead, which copies only that folder, so the rest of the repo stays off a public machine.
+- A host points at its folder with `secrets.directory = "${inputs.self}/secrets/<host>";` in its configuration. `suzuka` uses a relative path instead, which copies only its `secrets.yaml`, so the rest of the repo stays off a public machine.
 - On the host, a key decrypts to `/run/secrets/<key>` and a template renders to `/run/secrets/rendered/<name>`.
 
 ## Changing secrets

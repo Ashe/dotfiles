@@ -5,8 +5,8 @@
 }:
 
 let
-  # A path here copies only this folder, while one through inputs.self would put the whole repo on a public machine
-  secrets = ../../../secrets/edge;
+  # A path here copies only the secrets file, while one through inputs.self would put the whole repo on a public machine
+  secrets = ../../../secrets/suzuka;
 in
 {
   imports = [ (modulesPath + "/profiles/minimal.nix") ];
@@ -20,8 +20,7 @@ in
     domain = null;
   };
 
-  # Fill in: secrets/edge is made once the installed machine's SSH host key is known
-  secrets.directory = lib.mkIf (builtins.pathExists (secrets + "/secrets.yaml")) secrets;
+  secrets.directory = secrets;
 
   ssh = {
     enable = true;
@@ -31,8 +30,7 @@ in
   edge-forward = {
     enable = true;
 
-    # Fill in: the public half of edge-tunnel-private-key in lab's secrets
-    peerPublicKey = null;
+    peerPublicKey = "pa+zceUqHhM1l7Lue0aPqh+qba/CX94lI4M+qz4PKGs=";
   };
 
   ##################

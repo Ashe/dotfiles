@@ -3,9 +3,15 @@
 keys:
   - &admin age1k2hkpegy0gn9034r6d86z6kntczu2wpqq6g5rtsmleen4mhlcqeqc8wyn4
   - &lab age1mg9ndvvvzk7eu5qaa2274r2mv7rrp9vahvy249rn202jqaht99hqyl9quq
+  - &suzuka age14cthqmws3nm0acda3dfcgudngkda2gef6llegee94y6t0av803rqd8fz7q
 creation_rules:
   - path_regex: ^secrets/lab/secrets\.yaml$
     key_groups:
       - age:
           - *admin
           - *lab
+  - path_regex: ^secrets/suzuka/secrets\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *suzuka

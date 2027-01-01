@@ -11,7 +11,7 @@ Scripts live in `.agents/lib/` of the checkout you started in. Call that `$LIB`.
 
 ## Targets
 
-By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add a remote host (one that `$LIB/remote.sh list` names, lab today) only when asked, and only if `$LIB/remote.sh <host> probe` succeeds. When the user names only remote hosts, leave this machine out, but still run step 1 of This machine first, since it fetches and asks when `@` has changes that won't be deployed. `edge`, the VPS, is a target only when asked, and goes by its [own section](#edge). No other machine is a target.
+By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which gives the NixOS config named after the host plus the home config `$USER@<host>`. Add a remote host (one that `$LIB/remote.sh list` names, lab today) only when asked, and only if `$LIB/remote.sh <host> probe` succeeds. When the user names only remote hosts, leave this machine out, but still run step 1 of This machine first, since it fetches and asks when `@` has changes that won't be deployed. `suzuka`, the VPS, is a target only when asked, and goes by its [own section](#suzuka). No other machine is a target.
 
 ## Passwords
 
@@ -50,12 +50,12 @@ By default, this machine's outputs: `$LIB/outputs.sh -C "$REPO" --local`, which 
 5. **Health:** once the switch has finished, whatever its exit code, run `$LIB/remote.sh <host> health`. It compares with the system that switch replaced, which it finds from the switch's log, or with the previous generation after the in-terminal fallback. If the connection dropped, first wait until `$LIB/remote.sh <host> log latest` shows a `dotfiles-switch-exit:` line. Then run `$LIB/remote.sh -C "$REPO" <host> tls`. Neither needs a password. Health lists failed units, oneshots whose unit file changed but that haven't run since the switch (switch-to-configuration doesn't re-run them, so timer-driven ones stay on the old config until the timer fires), and auth errors in the journal, and exits 1 when it lists a failed unit or stale oneshot. tls checks every site under the host's `server.domain` that origin's `main` defines against its caddy CA, from this machine, and is skipped for a host with no CA.
 6. **Stale oneshots:** if health lists any, say which look like real config changes (a rebuilt path that isn't a package, such as a config file or the unit's own script) and which look like package churn. Ask whether to start the ones that matter, one option per unit, at most four, never one "start all", and let the user name others. Start the chosen ones with one `remote.sh <host> run` script that runs `systemctl start <units>`.
 
-## edge
+## suzuka
 
-`edge` is a small VPS that forwards public web traffic to lab. It keeps no checkout and can't reach the Forgejo, so it's built here and copied over as root, and `remote.sh` leaves it out. It needs no password, and it can run `dev`, since nothing is fetched on it.
+`suzuka` is a small VPS that forwards public web traffic to lab. It keeps no checkout and can't reach the Forgejo, so it's built here and copied over as root, and `remote.sh` leaves it out. It needs no password, and it can run `dev`, since nothing is fetched on it.
 
-1. Settle `$REPO` as This machine's step 1 does, then build with `$LIB/verify.sh -C "$REPO" --build edge`. Its address (`<ip>`) is the one in lab's `edge-tunnel.endpoint`.
-2. `NIX_SSHOPTS="-F /dev/null" nixos-rebuild switch --flake "$REPO#edge" --target-host root@<ip>`.
+1. Settle `$REPO` as This machine's step 1 does, then build with `$LIB/verify.sh -C "$REPO" --build suzuka`. Its address (`<ip>`) is the one in lab's `edge-tunnel.endpoint`.
+2. `NIX_SSHOPTS="-F /dev/null" nixos-rebuild switch --flake "$REPO#suzuka" --target-host root@<ip>`.
 3. Check it with `ssh -F /dev/null root@<ip> 'systemctl --failed; wg show wg-edge latest-handshakes'`, where the handshake should be under 3 minutes old, and check that a public site loads. A new kernel needs a reboot, which takes the public sites down for about a minute, so ask first.
 
 Its accounts have no passwords, so when ssh stops working the way back in is an older system from the boot menu on the provider's console.

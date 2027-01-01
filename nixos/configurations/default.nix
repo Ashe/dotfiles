@@ -1,6 +1,6 @@
 { self, ... }:
 {
-  edge = self.lib.mkSystem "edge";
   lab = self.lib.mkSystem "lab";
+  suzuka = self.lib.mkSystem "suzuka";
   tomoe = self.lib.mkSystem "tomoe";
 }

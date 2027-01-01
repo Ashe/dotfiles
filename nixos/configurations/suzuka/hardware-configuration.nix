@@ -1,4 +1,4 @@
-# Fill in: these fit a disk image built from this host on a BIOS machine with a virtio disk and DHCP, so change what differs
+# A TransIP VPS, which boots by BIOS from a virtio disk and gets its address by DHCP
 { lib, modulesPath, ... }:
 
 {
