@@ -8,8 +8,8 @@
 let
   cfg = config.secrets;
   file =
-    if cfg.directory != null && builtins.pathExists "${cfg.directory}/secrets.yaml" then
-      "${cfg.directory}/secrets.yaml"
+    if cfg.directory != null && builtins.pathExists (cfg.directory + "/secrets.yaml") then
+      cfg.directory + "/secrets.yaml"
     else
       null;
   # Per-program files were folded into the host's secrets file, so any left over would go unread
