@@ -66,6 +66,8 @@ in
         pr = "";
         sessionUrl = false;
       };
+      # Notes from old sessions load into every new one and steer it off course
+      settings.autoMemoryEnabled = false;
     };
   };
 }
