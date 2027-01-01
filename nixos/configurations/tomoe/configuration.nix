@@ -79,6 +79,10 @@
     networkmanager.enable = true;
   };
 
+  # The USB hub's network card answers for eno1's address, which NetworkManager takes for a conflict and drops the LAN route
+  # Waiting: 2027-07-01, then drop this if https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/1702 is fixed
+  boot.kernel.sysctl."net.ipv4.conf.all.arp_ignore" = 1;
+
   # Look up everything else through lab for its ad blocking, or the router when lab is down
   services.resolved.settings.Resolve = {
     DNS = lib.optional hosts.lab.adguard.enable hosts.lab.server.ip ++ [ config.server.router ];
